@@ -1,0 +1,215 @@
+// ==========================================
+// CONTROLADOR: manos → gestos → poderes, una vez por frame.
+// ==========================================
+import { useRef } from 'react';
+import * as THREE from 'three';
+import { useFrame } from '@react-three/fiber';
+import { HandGesture, OneEuro, toUserSpace, handFromLabel } from '../core/gestures.js';
+import {
+  openRoom, collapseRoom, toggleTarget, amputate, mes, shambles,
+  tactGrab, tactMove, tactRelease, stepWorld, drainEvents,
+} from '../core/world.js';
+import { TIMING } from '../config.js';
+import { tracker } from '../core/handTracker.js';
+import { hud, bus, pushLog } from '../core/store.js';
+import { playSfx } from '../core/audio.js';
+import { world } from '../core/instance.js';
+
+const CURSOR_GAIN = 1.4; // pocas personas llegan al borde de la cámara: ampliamos el rango
+
+function makeHandState(hand) {
+  return {
+    hand,
+    gesture: new HandGesture(hand),
+    fx: new OneEuro(), fy: new OneEuro(),
+    present: false,
+    ndc: new THREE.Vector2(),
+    pos: new THREE.Vector3(),
+    charge: 0,
+    chargeKind: null, // 'room' | 'collapse'
+    chargeSince: null,
+  };
+}
+
+/** Estado compartido con los cursores 3D y la vista de cámara. */
+export const hands = { left: makeHandState('left'), right: makeHandState('right') };
+export const sceneRefs = { camera: null, gl: null };
+export const CURSOR = { gain: CURSOR_GAIN };
+
+const raycaster = new THREE.Raycaster();
+const plane = new THREE.Plane();
+const tmpV = new THREE.Vector3();
+const tmpN = new THREE.Vector3();
+const ORIGIN = new THREE.Vector3();
+
+function anchorPoint(lm, hand) {
+  // Izquierda: centro de la palma. Derecha: punto de la pinza (entre pulgar e índice).
+  if (hand === 'left') return lm[9];
+  return { x: (lm[4].x + lm[8].x) / 2, y: (lm[4].y + lm[8].y) / 2 };
+}
+
+function assignHands(result) {
+  const out = { left: null, right: null };
+  const n = result?.landmarks?.length ?? 0;
+  const list = [];
+  for (let i = 0; i < n; i++) {
+    const label = (result.handedness ?? result.handednesses)?.[i]?.[0]?.categoryName;
+    list.push({ i, hand: handFromLabel(label), x: 1 - result.landmarks[i][0].x });
+  }
+  // Si MediaPipe etiqueta las dos manos igual, decidimos por posición en pantalla.
+  if (list.length === 2 && list[0].hand === list[1].hand) {
+    list.sort((a, b) => a.x - b.x);
+    list[0].hand = 'left';
+    list[1].hand = 'right';
+  }
+  for (const h of list) {
+    out[h.hand] = {
+      image: result.landmarks[h.i],
+      world: result.worldLandmarks?.[h.i] ?? result.landmarks[h.i],
+    };
+  }
+  return out;
+}
+
+function pickNearest(ndc, camera, aspect) {
+  const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  let best = null, bestScore = Infinity;
+  for (const e of world.entities) {
+    tmpV.copy(e.pos).project(camera);
+    if (tmpV.z > 1) continue;
+    const d = Math.hypot((tmpV.x - ndc.x) * aspect, tmpV.y - ndc.y);
+    const r = e.size / (camera.position.distanceTo(e.pos) * tanHalf);
+    if (d < r * 1.15 + 0.08 && d - r < bestScore) {
+      bestScore = d - r;
+      best = e.id;
+    }
+  }
+  return best;
+}
+
+function report(res) {
+  if (res?.log) pushLog(res.log);
+}
+
+export function Controller() {
+  const lastStamp = useRef(0);
+  const lastHud = useRef(0);
+
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 1 / 20);
+    const now = performance.now();
+    const { camera, controls, size } = state;
+    sceneRefs.camera = camera;
+    sceneRefs.gl = state.gl;
+    const aspect = size.width / size.height;
+    const L = hands.left, R = hands.right;
+
+    // ---- 1. Nuevo resultado de MediaPipe ----
+    const { result, stamp } = tracker.latest;
+    if (stamp !== lastStamp.current) {
+      lastStamp.current = stamp;
+      const found = assignHands(result);
+      const t = stamp / 1000;
+      for (const h of [L, R]) {
+        const data = found[h.hand];
+        let change;
+        if (data) {
+          change = h.gesture.update(toUserSpace(data.world), now);
+          const a = anchorPoint(data.image, h.hand);
+          const x = THREE.MathUtils.clamp((0.5 - a.x) * 2 * CURSOR_GAIN, -1.05, 1.05);
+          const y = THREE.MathUtils.clamp((0.5 - a.y) * 2 * CURSOR_GAIN, -1.05, 1.05);
+          if (!h.present) { h.fx.reset(); h.fy.reset(); }
+          h.ndc.set(h.fx.filter(x, t), h.fy.filter(y, t));
+          h.present = true;
+        } else {
+          change = h.gesture.miss(now);
+          if (!h.gesture.present) h.present = false;
+        }
+        if (change) onPoseChange(h, change, camera);
+      }
+    }
+
+    // ---- 2. Cursores al mundo (plano frente a la cámara que pasa por el centro de la órbita) ----
+    camera.getWorldDirection(tmpN);
+    plane.setFromNormalAndCoplanarPoint(tmpN.negate(), controls?.target ?? ORIGIN);
+    for (const h of [L, R]) {
+      if (!h.present) continue;
+      raycaster.setFromCamera(h.ndc, camera);
+      raycaster.ray.intersectPlane(plane, h.pos);
+    }
+
+    // ---- 3. Hover / Takt (mano derecha) ----
+    world.hoverId = world.tact?.id ?? (R.present ? pickNearest(R.ndc, camera, aspect) : null);
+    if (world.tact) tactMove(world, R.pos, dt);
+
+    // ---- 4. Cargas sostenidas (mano izquierda) ----
+    updateCharge(L, now);
+
+    // ---- 5. Física + eventos ----
+    stepWorld(world, dt);
+    for (const ev of drainEvents(world)) {
+      playSfx(ev.type);
+      bus.emit(ev);
+    }
+
+    if (now - lastHud.current > 90) {
+      lastHud.current = now;
+      hud.set({
+        roomActive: world.room.active,
+        targets: world.targets.length,
+        tact: !!world.tact,
+        left: L.present ? L.gesture.pose : 'none',
+        right: R.present ? R.gesture.pose : 'none',
+        leftPalmDown: !!(L.present && L.gesture.measure?.palmDown),
+      });
+    }
+  }, -1);
+
+  return null;
+}
+
+function onPoseChange(h, { entered, exited }, camera) {
+  bus.emit({ type: 'pose', hand: h.hand, entered, exited });
+
+  if (h.hand === 'right') {
+    if (exited === 'pinch-index' && world.tact) tactRelease(world);
+    if (entered === 'pinch-index' && world.hoverId) report(tactGrab(world, world.hoverId, h.pos));
+    if (entered === 'pinch-pinky') report(toggleTarget(world, world.hoverId));
+    return;
+  }
+
+  // Mano izquierda: los poderes.
+  if (entered === 'pinch-index') {
+    // La mano es la hoja: el corte sigue la dirección de tus dedos en pantalla.
+    const n = h.gesture.measure.bladeNormal;
+    const normal = new THREE.Vector3(n.x, n.y, n.z).applyQuaternion(camera.quaternion);
+    report(amputate(world, normal));
+  } else if (entered === 'pinch-pinky') {
+    report(mes(world, camera.position.clone().normalize()));
+  } else if (entered === 'victory') {
+    const anchor = hands.right.present ? hands.right.pos.clone() : null;
+    report(shambles(world, anchor));
+  }
+}
+
+function updateCharge(h, now) {
+  const g = h.gesture;
+  let kind = null;
+  if (h.present && !world.room.active && g.pose === 'open' && g.measure?.palmDown) kind = 'room';
+  else if (h.present && world.room.active && g.pose === 'fist') kind = 'collapse';
+
+  if (kind !== h.chargeKind) {
+    h.chargeKind = kind;
+    h.chargeSince = kind ? now : null;
+  }
+  if (!kind) { h.charge = 0; return; }
+
+  const total = kind === 'room' ? TIMING.roomChargeMs : TIMING.collapseMs;
+  h.charge = Math.min(1, (now - h.chargeSince) / total);
+  if (h.charge >= 1) {
+    report(kind === 'room' ? openRoom(world, h.pos) : collapseRoom(world));
+    h.chargeKind = null;
+    h.chargeSince = null;
+    h.charge = 0;
+  }
+}
