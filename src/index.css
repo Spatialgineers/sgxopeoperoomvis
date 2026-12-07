@@ -1,0 +1,56 @@
+@import "tailwindcss";
+@import "./styles/sgx-design-system.css";
+
+@theme {
+  --font-display: "Orbitron", ui-monospace, monospace;
+  --font-hud: "Chakra Petch", ui-monospace, monospace;
+  --font-body: "Exo 2", system-ui, sans-serif;
+  --font-sans: "Exo 2", system-ui, sans-serif;
+  --font-mono: "Share Tech Mono", ui-monospace, monospace;
+
+  --color-sgx-blue: #32527b;
+  --color-sgx-grey: #888888;
+  --color-sgx-dark-grey: #333333;
+  --color-sgx-yellow: #fdcc0d;
+  --color-sgx-orange: #b87000;
+  --color-sgx-cyan: #00ddff;
+  --color-sgx-neon-orange: #ffbb00;
+  --color-sgx-metal-dark: #1a1a1a;
+  --color-sgx-black-base: #050505;
+  --color-sgx-cream: #fff9e2;
+
+  --radius: 0px;
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #050505;
+  color: #ffffff;
+  font-family: var(--font-body);
+}
+
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0d0d0d;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #32527b;
+}

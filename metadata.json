@@ -1,0 +1,7 @@
+{
+  "name": "SGX Room // Ope Ope Spatial Engine",
+  "description": "Visualizador y simulador táctico 3D inspirado en Ope Ope no Mi con arquitectura oficial SGX Design System v2026.10 de Spatialgineers, telequinesis por gestos MediaPipe y controles de precisión.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
