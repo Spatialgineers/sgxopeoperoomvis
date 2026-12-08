@@ -143,8 +143,17 @@ interface OpeRoomViewportProps {
   onAdjustBladeDepth: (deltaZ: number) => void;
   onDepthTelemetryChange: (info: { bladeZ: number; lockedTargetName: string | null }) => void;
   onHandGestureCommand: (
-    cmd: 'ROOM_ON' | 'ROOM_OFF' | 'KROOM_TOGGLE' | 'AMPUTATE' | 'MES' | 'SHAMBLES',
-    palmNormal?: THREE.Vector3
+    cmd:
+      | 'ROOM_ON'
+      | 'ROOM_OFF'
+      | 'ROOM_TOGGLE'
+      | 'KROOM_TOGGLE'
+      | 'AMPUTATE'
+      | 'MES'
+      | 'SHAMBLES'
+      | 'GAMMA_KNIFE',
+    palmNormal?: THREE.Vector3,
+    targetEntityId?: string
   ) => void;
   onHandStatusChange: (status: {
     leftTracked: boolean;
@@ -299,22 +308,27 @@ export const OpeRoomViewport: React.FC<OpeRoomViewportProps> = ({
     scene.environmentIntensity = 0.65;
     pmremGenerator.dispose();
 
-    // 3. Camera & OrbitControls
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 260);
-    camera.position.set(0, 3.4, 21.5);
+    // 3. Camera & OrbitControls (Responsive framing for mobile portrait & desktop landscape)
+    const getResponsiveOrbitalZ = (aspect: number) =>
+      aspect < 1 ? Math.min(33, 21.5 / Math.max(0.6, aspect * 1.12)) : 21.5;
+    const initialAspect = width / Math.max(1, height);
+    const camera = new THREE.PerspectiveCamera(
+      initialAspect < 1 ? 52 : 45,
+      initialAspect,
+      0.1,
+      260
+    );
+    camera.position.set(0, 3.4, getResponsiveOrbitalZ(initialAspect));
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = !isSoftwareGl;
-    controls.dampingFactor = 0.06;
-    controls.minDistance = 6;
-    controls.maxDistance = 52;
-    controls.maxPolarAngle = Math.PI * 0.62;
+    controls.enabled = false;
+    controls.enableRotate = false;
+    controls.enablePan = false;
+    controls.enableZoom = false;
     controls.target.set(0, 0.5, 0);
+    camera.lookAt(controls.target);
 
     let activeCameraTransition: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
-    controls.addEventListener('start', () => {
-      activeCameraTransition = null;
-    });
 
     // 4. Balanced 3-Point Warm/Cool Studio Lighting Rig + Dynamic Blade Depth Light
     const hemiLight = new THREE.HemisphereLight('#00DDFF', '#0D1522', 0.95);
@@ -959,19 +973,22 @@ export const OpeRoomViewport: React.FC<OpeRoomViewportProps> = ({
       triggerLightningEffect,
       triggerScanWave,
       setCameraPreset: (preset: CameraPresetId) => {
+        const aspect =
+          (container.clientWidth || window.innerWidth) /
+          Math.max(1, container.clientHeight || window.innerHeight);
         if (preset === 'orbital') {
           activeCameraTransition = {
-            pos: new THREE.Vector3(0, 3.4, 21.5),
+            pos: new THREE.Vector3(0, 3.4, getResponsiveOrbitalZ(aspect)),
             target: new THREE.Vector3(0, 0.5, 0),
           };
         } else if (preset === 'surgeon') {
           activeCameraTransition = {
-            pos: new THREE.Vector3(-9.5, 2.2, 13.5),
+            pos: new THREE.Vector3(-9.5, 2.2, aspect < 1 ? 18.5 : 13.5),
             target: new THREE.Vector3(0, 0.6, 0),
           };
         } else if (preset === 'tactical_top') {
           activeCameraTransition = {
-            pos: new THREE.Vector3(0, 26, 4.5),
+            pos: new THREE.Vector3(0, aspect < 1 ? 32 : 26, 4.5),
             target: new THREE.Vector3(0, 0, 0),
           };
         } else if (preset === 'kroom_close') {
@@ -983,17 +1000,79 @@ export const OpeRoomViewport: React.FC<OpeRoomViewportProps> = ({
       },
     };
 
-    // 11. Pointer Controls: Depth-Adaptive Blade Slashing + Scroll Z-Depth + Orbit + Telekinesis
+    // 11. Pointer & Multi-Touch AR Gesture Engine:
+    // Replicates ALL 8 AR Hand Gestures directly via Mobile Touch & Pointer Gestures:
+    // - 1-Finger Swipe: Kikoku 3D Slash at exact swipe angle
+    // - 1-Finger Tap on Entity: Target Lock / Unlock (replicates Right Pinky Pinch)
+    // - 1-Finger Long-Press (~240ms) + Drag on Entity: 360° Telekinesis Grab (replicates Right Index Pinch)
+    // - 1-Finger Double-Tap on Entity: MES Reactor Core Extraction (replicates Left Pinky Pinch)
+    // - 1-Finger Double-Tap on Empty Space OR 2-Finger Tap: SHAMBLES Spatial Swap (replicates Left 2-Finger Peace Sign)
+    // - 2-Finger Swipe Up: KROOM Golden Awakened Blade Toggle (replicates Left Open Palm Up)
+    // - 2-Finger Swipe Down: ROOM Spherical Domain Toggle (replicates Left Open Palm Down / Fist)
+    // - 2-Finger Horizontal Swipe: AMPUTATE Remote Surgical Cut (replicates Left Index Pinch)
+    // - 2-Finger Pinch Spread / Close (in Blade Mode): Adjusts 3D Blade Depth (Z)
+    // - 3-Finger Tap: GAMMA KNIFE Internal Plasma Discharge
     let draggedEntity: RoomEntityData | null = null;
     let pointerDownPos = { x: 0, y: 0 };
+    let pointerDownTime = 0;
     let isDraggingEntity = false;
     let lastHoverCheck = 0;
+    let longPressTimer: number | null = null;
+    let lastSingleTapTime = 0;
+    let lastSingleTapPos = { x: 0, y: 0 };
+    let multiTouchActive = false;
+    let multiTouchMaxFingers = 0;
+    let multiTouchStartTime = 0;
+    let multiTouchStartCenter = { x: 0, y: 0 };
+    let multiTouchLastCenter = { x: 0, y: 0 };
+    let multiTouchInitialSpan = 0;
+    let multiTouchLastPinchSpan = 0;
+    let multiTouchConsumed = false;
+    let touchFeedbackTimer: number | null = null;
     const slicedInCurrentSwipe = new Set<string>();
+
+    const announceTouchGesture = (label: string) => {
+      livePropsRef.current.onHandStatusChange({
+        leftTracked: true,
+        rightTracked: true,
+        gestureLabel: label,
+      });
+      if (touchFeedbackTimer) {
+        window.clearTimeout(touchFeedbackTimer);
+      }
+      touchFeedbackTimer = window.setTimeout(() => {
+        if (!livePropsRef.current.handTrackingEnabled) {
+          livePropsRef.current.onHandStatusChange({
+            leftTracked: false,
+            rightTracked: false,
+            gestureLabel: '',
+          });
+        }
+      }, 2400);
+    };
+
+    const clearLongPressTimer = () => {
+      if (longPressTimer !== null) {
+        window.clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
+    };
 
     const updatePointerNDC = (clientX: number, clientY: number) => {
       const rect = renderer.domElement.getBoundingClientRect();
       _pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
       _pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    };
+
+    const findEntityAtClientPoint = (clientX: number, clientY: number): RoomEntityData | null => {
+      updatePointerNDC(clientX, clientY);
+      _raycaster.setFromCamera(_pointerNDC, camera);
+      const hits = _raycaster.intersectObjects(clickableHitSpheres, false);
+      if (hits.length > 0) {
+        const hitId = hits[0].object.userData.entityId as string;
+        return entitiesRef.current.find((item) => item.id === hitId) || null;
+      }
+      return null;
     };
 
     const projectPointerToBladePlane = (clientX: number, clientY: number, out: THREE.Vector3) => {
@@ -1029,15 +1108,20 @@ export const OpeRoomViewport: React.FC<OpeRoomViewportProps> = ({
     };
 
     const onPointerDown = (e: PointerEvent) => {
+      if (multiTouchActive) return;
+
       pointerDownPos = { x: e.clientX, y: e.clientY };
+      pointerDownTime = performance.now();
       isDraggingEntity = false;
       slicedInCurrentSwipe.clear();
+      clearLongPressTimer();
       const mode = livePropsRef.current.interactionMode;
 
       if (e.button === 2) {
-        controls.enabled = true;
         return;
       }
+
+      const hitEntity = findEntityAtClientPoint(e.clientX, e.clientY);
 
       if (mode === 'blade' && !e.shiftKey) {
         controls.enabled = false;
@@ -1045,28 +1129,61 @@ export const OpeRoomViewport: React.FC<OpeRoomViewportProps> = ({
         handSwordState.pointerActive = true;
         projectPointerToBladePlane(e.clientX, e.clientY, handSwordState.cursorWorldPos);
         handSwordState.prevCursorWorldPos.copy(handSwordState.cursorWorldPos);
+
+        // Long-Press Hold (~240ms) on an entity engages 360° Telekinesis Grab without switching modes (replicates AR Index Pinch!)
+        if (hitEntity) {
+          const downX = e.clientX;
+          const downY = e.clientY;
+          longPressTimer = window.setTimeout(() => {
+            if (!multiTouchActive && slicedInCurrentSwipe.size === 0) {
+              draggedEntity = hitEntity;
+              handSwordState.isPointerDownSlashing = false;
+              controls.enabled = false;
+              camera.getWorldDirection(_vec3CamDir);
+              _workPlane.setFromNormalAndCoplanarPoint(_vec3CamDir, hitEntity.pos);
+              triggerRipple(hitEntity.pos.x, hitEntity.pos.z, true);
+              announceTouchGesture(`TELEQUINESIS 360° // ${hitEntity.name}`);
+              updatePointerNDC(downX, downY);
+            }
+          }, 240);
+        }
         return;
       }
 
       if (mode === 'telekinesis' || e.shiftKey) {
-        updatePointerNDC(e.clientX, e.clientY);
-        _raycaster.setFromCamera(_pointerNDC, camera);
-        const hits = _raycaster.intersectObjects(clickableHitSpheres, false);
-        if (hits.length > 0) {
-          const hitId = hits[0].object.userData.entityId as string;
-          const ent = entitiesRef.current.find((item) => item.id === hitId);
-          if (ent) {
-            draggedEntity = ent;
-            controls.enabled = false;
-            camera.getWorldDirection(_vec3CamDir);
-            _workPlane.setFromNormalAndCoplanarPoint(_vec3CamDir, ent.pos);
-          }
+        if (hitEntity) {
+          draggedEntity = hitEntity;
+          controls.enabled = false;
+          camera.getWorldDirection(_vec3CamDir);
+          _workPlane.setFromNormalAndCoplanarPoint(_vec3CamDir, hitEntity.pos);
+          announceTouchGesture(`TELEQUINESIS 360° // ${hitEntity.name}`);
         }
       }
     };
 
     const onPointerMove = (e: PointerEvent) => {
+      if (multiTouchActive) return;
       const mode = livePropsRef.current.interactionMode;
+
+      const moveDistFromDown = Math.hypot(
+        e.clientX - pointerDownPos.x,
+        e.clientY - pointerDownPos.y
+      );
+      if (moveDistFromDown > 14) {
+        clearLongPressTimer();
+      }
+
+      if (draggedEntity) {
+        if (moveDistFromDown > 4) isDraggingEntity = true;
+        updatePointerNDC(e.clientX, e.clientY);
+        _raycaster.setFromCamera(_pointerNDC, camera);
+        if (_raycaster.ray.intersectPlane(_workPlane, _planeIntersect)) {
+          _planeIntersect.y = THREE.MathUtils.clamp(_planeIntersect.y, -4.2, 10.5);
+          draggedEntity.pos.copy(_planeIntersect);
+          draggedEntity.targetPos.copy(_planeIntersect);
+        }
+        return;
+      }
 
       if (mode === 'blade' && !handSwordState.handTracked) {
         handSwordState.pointerActive = true;
@@ -1077,12 +1194,13 @@ export const OpeRoomViewport: React.FC<OpeRoomViewportProps> = ({
           handSwordState.prevCursorWorldPos
         );
 
-        // Live Swipe-to-Slice while holding Left Mouse Button in Blade Mode!
+        // Live Swipe-to-Slice while dragging 1 finger or holding Left Mouse Button in Blade Mode!
         if (
           handSwordState.isPointerDownSlashing &&
           livePropsRef.current.roomActive &&
           handSwordState.cursorVelocity.length() > 0.12
         ) {
+          clearLongPressTimer();
           isDraggingEntity = true;
           camera.getWorldDirection(_vec3CamDir);
           const cutNormal = computeSlashCutNormal(
@@ -1104,6 +1222,7 @@ export const OpeRoomViewport: React.FC<OpeRoomViewportProps> = ({
             if (hit) {
               slicedInCurrentSwipe.add(ent.id);
               ent.lastSlicedAt = elapsedClock;
+              announceTouchGesture(`TAJO KIKOKU // ${ent.name}`);
               livePropsRef.current.onSliceEntityDirect(
                 ent.id,
                 cutNormal,
@@ -1112,19 +1231,6 @@ export const OpeRoomViewport: React.FC<OpeRoomViewportProps> = ({
             }
           }
         }
-      }
-
-      if (draggedEntity) {
-        const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-        if (moveDist > 4) isDraggingEntity = true;
-        updatePointerNDC(e.clientX, e.clientY);
-        _raycaster.setFromCamera(_pointerNDC, camera);
-        if (_raycaster.ray.intersectPlane(_workPlane, _planeIntersect)) {
-          _planeIntersect.y = THREE.MathUtils.clamp(_planeIntersect.y, -4.2, 10.5);
-          draggedEntity.pos.copy(_planeIntersect);
-          draggedEntity.targetPos.copy(_planeIntersect);
-        }
-        return;
       }
 
       const now = performance.now();
@@ -1146,8 +1252,11 @@ export const OpeRoomViewport: React.FC<OpeRoomViewportProps> = ({
     };
 
     const onPointerUp = (e: PointerEvent) => {
+      clearLongPressTimer();
       handSwordState.isPointerDownSlashing = false;
-      controls.enabled = true;
+      controls.enabled = false;
+
+      if (multiTouchActive) return;
 
       if (draggedEntity) {
         triggerRipple(draggedEntity.pos.x, draggedEntity.pos.z, false);
@@ -1156,18 +1265,164 @@ export const OpeRoomViewport: React.FC<OpeRoomViewportProps> = ({
       }
 
       const clickDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-      if (clickDist < 8 && e.button === 0) {
-        updatePointerNDC(e.clientX, e.clientY);
-        _raycaster.setFromCamera(_pointerNDC, camera);
-        const hits = _raycaster.intersectObjects(clickableHitSpheres, false);
-        if (hits.length > 0) {
-          const hitId = hits[0].object.userData.entityId as string;
-          const ent = entitiesRef.current.find((item) => item.id === hitId);
-          if (ent) {
-            triggerRipple(ent.pos.x, ent.pos.z, true);
+      const clickDur = performance.now() - pointerDownTime;
+      if (clickDist < 12 && clickDur < 320 && e.button === 0) {
+        const now = performance.now();
+        const hitEntity = findEntityAtClientPoint(e.clientX, e.clientY);
+        const dtTap = now - lastSingleTapTime;
+        const dTapPos = Math.hypot(
+          e.clientX - lastSingleTapPos.x,
+          e.clientY - lastSingleTapPos.y
+        );
+
+        // Double-Tap Detection (< 340ms, < 36px apart):
+        // - Double-Tap ON an Entity => MES (Reactor Heart Cube Extraction)
+        // - Double-Tap on Empty Space => SHAMBLES (Spatial Coordinate Swap)
+        if (dtTap < 340 && dTapPos < 36) {
+          lastSingleTapTime = 0;
+          if (hitEntity && hitEntity.category !== 'heart_cube') {
+            announceTouchGesture(`MES [DOBLE TOQUE] // ${hitEntity.name}`);
+            livePropsRef.current.onHandGestureCommand('MES', undefined, hitEntity.id);
+          } else {
+            announceTouchGesture('SHAMBLES [DOBLE TOQUE // PERMUTACIÓN]');
+            livePropsRef.current.onHandGestureCommand('SHAMBLES');
           }
-          livePropsRef.current.onToggleTarget(hitId);
+          return;
         }
+
+        lastSingleTapTime = now;
+        lastSingleTapPos = { x: e.clientX, y: e.clientY };
+
+        if (hitEntity) {
+          triggerRipple(hitEntity.pos.x, hitEntity.pos.z, true);
+          announceTouchGesture(`BLANCO FIJADO [TOQUE] // ${hitEntity.name}`);
+          livePropsRef.current.onToggleTarget(hitEntity.id);
+        }
+      }
+    };
+
+    // Multi-Touch Gesture Recognizer (2-Finger & 3-Finger AR Equivalents on Mobile/Touch)
+    const getTouchCenterAndSpan = (touches: TouchList) => {
+      let cx = 0;
+      let cy = 0;
+      for (let i = 0; i < touches.length; i++) {
+        cx += touches[i].clientX;
+        cy += touches[i].clientY;
+      }
+      cx /= touches.length;
+      cy /= touches.length;
+      let span = 0;
+      if (touches.length >= 2) {
+        span = Math.hypot(
+          touches[0].clientX - touches[1].clientX,
+          touches[0].clientY - touches[1].clientY
+        );
+      }
+      return { cx, cy, span };
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length >= 2) {
+        clearLongPressTimer();
+        handSwordState.isPointerDownSlashing = false;
+        draggedEntity = null;
+        multiTouchActive = true;
+        multiTouchConsumed = false;
+        multiTouchMaxFingers = Math.max(multiTouchMaxFingers, e.touches.length);
+        multiTouchStartTime = performance.now();
+        const { cx, cy, span } = getTouchCenterAndSpan(e.touches);
+        multiTouchStartCenter = { x: cx, y: cy };
+        multiTouchLastCenter = { x: cx, y: cy };
+        multiTouchInitialSpan = span;
+        multiTouchLastPinchSpan = span;
+
+        if (livePropsRef.current.interactionMode === 'blade') {
+          controls.enabled = false;
+        }
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!multiTouchActive || e.touches.length < 2) return;
+      multiTouchMaxFingers = Math.max(multiTouchMaxFingers, e.touches.length);
+      const { cx, cy, span } = getTouchCenterAndSpan(e.touches);
+      multiTouchLastCenter = { x: cx, y: cy };
+
+      const dx = cx - multiTouchStartCenter.x;
+      const dy = cy - multiTouchStartCenter.y;
+      const moveDist = Math.hypot(dx, dy);
+      const spanDelta = span - multiTouchInitialSpan;
+
+      // 2-Finger Pinch Spread / Close adjusts 3D Blade Depth (Z) smoothly if not swiping
+      if (Math.abs(spanDelta) > 34 && moveDist < 42) {
+        const stepSpan = span - multiTouchLastPinchSpan;
+        if (Math.abs(stepSpan) > 14) {
+          multiTouchLastPinchSpan = span;
+          multiTouchConsumed = true;
+          const deltaZ = stepSpan > 0 ? 0.35 : -0.35;
+          livePropsRef.current.onAdjustBladeDepth(deltaZ);
+          announceTouchGesture(
+            `PROFUNDIDAD Z [PELLIZCO 2 DEDOS] // ${
+              livePropsRef.current.bladeDepthOffset >= 0
+                ? `+${livePropsRef.current.bladeDepthOffset.toFixed(1)}`
+                : livePropsRef.current.bladeDepthOffset.toFixed(1)
+            }m`
+          );
+        }
+        return;
+      }
+
+      // 2-Finger Directional Swipes (> 48px):
+      // - Swipe UP => KROOM Toggle (replicates AR Left Palm Up)
+      // - Swipe DOWN => ROOM Toggle (replicates AR Left Palm Down / Fist)
+      // - Swipe LEFT/RIGHT => AMPUTATE Remote Cut (replicates AR Left Index Pinch)
+      if (!multiTouchConsumed && moveDist > 48 && e.touches.length === 2) {
+        multiTouchConsumed = true;
+        if (Math.abs(dy) > Math.abs(dx) * 1.15) {
+          if (dy < 0) {
+            announceTouchGesture('KROOM DESPERTAR [2 DEDOS ARRIBA]');
+            livePropsRef.current.onHandGestureCommand('KROOM_TOGGLE');
+          } else {
+            announceTouchGesture('DOMINIO ROOM [2 DEDOS ABAJO]');
+            livePropsRef.current.onHandGestureCommand('ROOM_TOGGLE');
+          }
+        } else {
+          const angle = Math.atan2(-dy, dx);
+          const cutNormal = new THREE.Vector3(-Math.sin(angle), Math.cos(angle), 0).normalize();
+          announceTouchGesture('AMPUTATE [CORTE 2 DEDOS]');
+          livePropsRef.current.onHandGestureCommand('AMPUTATE', cutNormal);
+        }
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (!multiTouchActive) return;
+
+      if (e.touches.length === 0) {
+        const dur = performance.now() - multiTouchStartTime;
+        const moveDist = Math.hypot(
+          multiTouchLastCenter.x - multiTouchStartCenter.x,
+          multiTouchLastCenter.y - multiTouchStartCenter.y
+        );
+        const spanChange = Math.abs(multiTouchLastPinchSpan - multiTouchInitialSpan);
+
+        // Quick Multi-Finger Tap (< 320ms, minimal movement):
+        // - 3-Finger Tap => GAMMA KNIFE
+        // - 2-Finger Tap => SHAMBLES (replicates AR 2-Finger Peace Gesture!)
+        if (!multiTouchConsumed && dur < 340 && moveDist < 28 && spanChange < 28) {
+          if (multiTouchMaxFingers >= 3) {
+            announceTouchGesture('GAMMA KNIFE [TOQUE 3 DEDOS]');
+            livePropsRef.current.onHandGestureCommand('GAMMA_KNIFE');
+          } else if (multiTouchMaxFingers === 2) {
+            announceTouchGesture('SHAMBLES [TOQUE 2 DEDOS]');
+            livePropsRef.current.onHandGestureCommand('SHAMBLES');
+          }
+        }
+
+        multiTouchActive = false;
+        multiTouchMaxFingers = 0;
+        multiTouchConsumed = false;
+        controls.enabled = false;
       }
     };
 
@@ -1183,9 +1438,14 @@ export const OpeRoomViewport: React.FC<OpeRoomViewportProps> = ({
     const onContextMenu = (e: MouseEvent) => e.preventDefault();
 
     const domElem = renderer.domElement;
+    domElem.style.touchAction = 'none';
     domElem.addEventListener('pointerdown', onPointerDown);
     domElem.addEventListener('contextmenu', onContextMenu);
     domElem.addEventListener('wheel', onWheel, { passive: false });
+    domElem.addEventListener('touchstart', onTouchStart, { passive: true });
+    domElem.addEventListener('touchmove', onTouchMove, { passive: true });
+    domElem.addEventListener('touchend', onTouchEnd, { passive: true });
+    domElem.addEventListener('touchcancel', onTouchEnd, { passive: true });
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
 
@@ -1194,7 +1454,9 @@ export const OpeRoomViewport: React.FC<OpeRoomViewportProps> = ({
       if (!container) return;
       const w = container.clientWidth || window.innerWidth;
       const h = container.clientHeight || window.innerHeight;
-      camera.aspect = w / h;
+      const aspect = w / Math.max(1, h);
+      camera.aspect = aspect;
+      camera.fov = aspect < 1 ? 52 : 45;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
       composer?.setSize(w, h);
@@ -1256,7 +1518,7 @@ export const OpeRoomViewport: React.FC<OpeRoomViewportProps> = ({
           activeCameraTransition = null;
         }
       }
-      controls.update();
+      camera.lookAt(controls.target);
 
       // Decaying trauma^2 camera shake
       let shakeOffsetX = 0;
@@ -1929,12 +2191,20 @@ export const OpeRoomViewport: React.FC<OpeRoomViewportProps> = ({
 
     return () => {
       isHandLoopCancelled = true;
+      clearLongPressTimer();
+      if (touchFeedbackTimer) {
+        window.clearTimeout(touchFeedbackTimer);
+      }
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
       clearTimeout(handLoopId);
       domElem.removeEventListener('pointerdown', onPointerDown);
       domElem.removeEventListener('contextmenu', onContextMenu);
       domElem.removeEventListener('wheel', onWheel);
+      domElem.removeEventListener('touchstart', onTouchStart);
+      domElem.removeEventListener('touchmove', onTouchMove);
+      domElem.removeEventListener('touchend', onTouchEnd);
+      domElem.removeEventListener('touchcancel', onTouchEnd);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('resize', onResize);
@@ -1986,17 +2256,15 @@ export const OpeRoomViewport: React.FC<OpeRoomViewportProps> = ({
           </div>
 
           {/* AR Spatial Visor HUD Corners & Depth Sensor Telemetry (positioned cleanly below Top Bar) */}
-          <div className="absolute inset-x-5 top-16 bottom-5 border border-[#00DDFF]/25 pointer-events-none">
+          <div className="absolute inset-x-3 sm:inset-x-5 top-14 bottom-16 sm:bottom-20 border border-[#00DDFF]/25 pointer-events-none">
             <div className="sgx-visor-tl" />
             <div className="sgx-visor-tr" />
             <div className="sgx-visor-bl" />
             <div className="sgx-visor-br" />
-            <div className="absolute top-2.5 right-3.5 flex items-center gap-2 bg-[#050505]/80 border border-[#00DDFF]/50 px-2.5 py-1 text-[11px]">
+            <div className="absolute top-2 right-2.5 flex items-center gap-1.5 bg-[#050505]/85 border border-[#00DDFF]/50 px-2 py-0.5 text-[10px] sm:text-[11px]">
               <span className="sgx-led sgx-led--action" />
               <span className="sgx-type-telemetry text-[#00DDFF]">
-                {cameraStreamActive
-                  ? 'AR PASSTHROUGH // CÁMARA ÓPTICA EN VIVO'
-                  : 'AR PASSTHROUGH // ENTORNO ESPACIAL XR + LIDAR'}
+                {cameraStreamActive ? 'AR EN VIVO' : 'AR ESPACIAL XR'}
               </span>
             </div>
           </div>
@@ -2015,7 +2283,7 @@ export const OpeRoomViewport: React.FC<OpeRoomViewportProps> = ({
             ? `fixed inset-0 z-0 w-full h-full object-cover pointer-events-none transition-opacity duration-300 ${
                 cameraStreamActive ? 'opacity-90' : 'opacity-0'
               }`
-            : `fixed top-16 right-5 z-20 w-44 h-32 object-cover border border-[#FDCC0D] bg-[#050505] pointer-events-none transition-opacity duration-200 ${
+            : `fixed top-14 right-3 sm:right-5 z-20 w-28 h-20 sm:w-44 sm:h-32 object-cover border border-[#FDCC0D] bg-[#050505] pointer-events-none transition-opacity duration-200 ${
                 handTrackingEnabled && cameraStreamActive ? 'opacity-95' : 'opacity-0 hidden'
               }`
         }

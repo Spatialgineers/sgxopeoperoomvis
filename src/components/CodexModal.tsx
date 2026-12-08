@@ -31,60 +31,61 @@ export const CodexModal: React.FC<CodexModalProps> = ({
   const pillarList = Object.values(SGX_PILLARS);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-      <div className="sgx-panel sgx-panel--solid sgx-panel--cyan relative w-full max-w-4xl max-h-[86vh] overflow-y-auto p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2.5 sm:p-4">
+      <div className="sgx-panel sgx-panel--solid sgx-panel--cyan relative w-full max-w-4xl max-h-[84dvh] overflow-y-auto p-4 sm:p-6">
         <div className="sgx-visor-tl" />
         <div className="sgx-visor-tr" />
         <div className="sgx-visor-bl" />
         <div className="sgx-visor-br" />
 
         {/* Header */}
-        <div className="flex items-center justify-between gap-4 pb-4 border-b border-[#333333]">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-[#333333]">
+          <div className="flex items-center gap-2.5 min-w-0">
             <img
               src="/brand/sgx-gear.svg"
               alt="SGX Gear"
               referrerPolicy="no-referrer"
-              className="w-7 h-7 object-contain"
+              className="w-6 h-6 sm:w-7 sm:h-7 object-contain shrink-0"
             />
-            <div>
-              <h2 className="sgx-type-title-sm text-white">
-                CÓDICE OPERATIVO // SGX ROOM × OPE OPE ENGINE
+            <div className="min-w-0">
+              <h2 className="sgx-type-title-sm text-white text-xs sm:text-sm truncate">
+                CÓDICE SGX // OPE OPE ENGINE
               </h2>
-              <p className="sgx-type-telemetry text-[#00DDFF]">
-                SPATIALGINEERS DESIGN SYSTEM v2026.10 · COMPUTACIÓN ESPACIAL
+              <p className="sgx-type-telemetry text-[#00DDFF] text-[11px] truncate">
+                SPATIALGINEERS DESIGN SYSTEM · COMPUTACIÓN ESPACIAL
               </p>
             </div>
           </div>
 
           <button
             onClick={onClose}
-            className="sgx-btn sgx-btn--sm sgx-btn--ghost"
+            className="sgx-btn sgx-btn--xs sgx-btn--ghost shrink-0"
             aria-label="Cerrar manual"
           >
-            <X className="w-4 h-4" /> CERRAR
+            <X className="w-4 h-4" />
+            <span className="hidden sm:inline">CERRAR</span>
           </button>
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex flex-wrap items-center gap-2 my-4">
+        <div className="flex flex-wrap items-center gap-1.5 my-3.5">
           <button
             onClick={() => setActiveTab('controls')}
-            className={`sgx-btn sgx-btn--sm ${activeTab === 'controls' ? 'is-active' : ''}`}
+            className={`sgx-btn sgx-btn--xs ${activeTab === 'controls' ? 'is-active' : ''}`}
           >
-            <Scissors className="w-3.5 h-3.5" /> 01. MANUAL QUIRÚRGICO OPE OPE
+            <Scissors className="w-3.5 h-3.5" /> 01. Controles
           </button>
           <button
             onClick={() => setActiveTab('pillars')}
-            className={`sgx-btn sgx-btn--sm ${activeTab === 'pillars' ? 'is-active' : ''}`}
+            className={`sgx-btn sgx-btn--xs ${activeTab === 'pillars' ? 'is-active' : ''}`}
           >
-            <Layers className="w-3.5 h-3.5" /> 02. SGX FRAMEWORK & GUILD
+            <Layers className="w-3.5 h-3.5" /> 02. 6 Pilares SGX
           </button>
           <button
             onClick={() => setActiveTab('summit')}
-            className={`sgx-btn sgx-btn--sm ${activeTab === 'summit' ? 'is-active' : ''}`}
+            className={`sgx-btn sgx-btn--xs ${activeTab === 'summit' ? 'is-active' : ''}`}
           >
-            <Calendar className="w-3.5 h-3.5" /> 03. SPATIALGINEERS SUMMIT 2026
+            <Calendar className="w-3.5 h-3.5" /> 03. Summit 2026
           </button>
         </div>
 

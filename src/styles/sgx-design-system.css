@@ -276,7 +276,26 @@
   --sgx-cut: var(--cut-sm);
   font-size: 0.72rem;
   padding: 5px 10px;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
+}
+
+.sgx-btn--xs {
+  --sgx-cut: 5px;
+  font-size: 0.68rem;
+  padding: 4px 8px;
+  gap: 4px;
+  letter-spacing: 0.04em;
+}
+
+.sgx-btn--dock {
+  --sgx-cut: 5px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 2px;
+  min-height: 44px;
+  font-size: 0.62rem;
+  line-height: 1;
+  letter-spacing: 0.03em;
 }
 
 .sgx-btn:disabled,

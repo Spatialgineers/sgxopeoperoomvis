@@ -16,37 +16,36 @@ import {
   Move,
   Camera,
   Sparkles,
-  CheckCircle2,
   Swords,
-  Orbit,
   Flame,
   Eye,
-  Award,
+  EyeOff,
   Palette,
+  HelpCircle,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
   ArenaPresetId,
   CameraPresetId,
-  INITIAL_MISSIONS,
   InteractionMode,
   OpeAbilityId,
   RoomEntityData,
   SgxCharacterLookId,
   SgxImpactPresetId,
-  SurgicalMission,
 } from './types/room';
 import { createArenaEntities } from './three/arenaPresets';
 import { SGX_LOOK_CATALOG } from './three/sgxCharacterLooks';
 import { OpeRoomEngineBridge, OpeRoomViewport } from './components/OpeRoomViewport';
 import { CodexModal } from './components/CodexModal';
 import { SgxImpactFrameOverlay, SgxImpactTrigger } from './components/SgxImpactFrameOverlay';
-import { SgxPassModal } from './components/SgxPassModal';
+import { QuickTutorialModal } from './components/QuickTutorialModal';
 import { sgxAudio } from './audio/sgxSoundEngine';
 import {
   canSliceEntity,
   computeSlashScore,
-  resolveGuildRank,
 } from './game/slashEngine';
+
+const TUTORIAL_STORAGE_KEY = 'sgx_room_tutorial_seen_v1';
 
 interface SlashCalloutState {
   id: number;
@@ -66,7 +65,7 @@ export function App() {
   const [blitzMode, setBlitzMode] = useState<boolean>(false);
   const [arMode, setArMode] = useState<boolean>(false);
   const [targetIds, setTargetIds] = useState<string[]>(['df-ope', 'df-gomu']);
-  const [hoveredEntityId, setHoveredEntityId] = useState<string | null>(null);
+  const handleHoverEntity = useCallback((_id: string | null) => {}, []);
 
   // Surgical Calibration, 3D Depth & Controls (Default to Hand-Locked Kikoku Blade Mode)
   const [cutAngleDeg, setCutAngleDeg] = useState<number>(35);
@@ -92,24 +91,27 @@ export function App() {
   }>({
     leftTracked: false,
     rightTracked: false,
-    gestureLabel: 'KIKOKU EN MANO // ARRASTRA PARA PICAR',
+    gestureLabel: '',
   });
 
   // UI & Game Progression State
+  const [isFirstVisitTutorial] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(TUTORIAL_STORAGE_KEY) !== '1';
+    } catch {
+      return true;
+    }
+  });
+  const [isTutorialOpen, setIsTutorialOpen] = useState<boolean>(isFirstVisitTutorial);
+  const [isMoreOpen, setIsMoreOpen] = useState<boolean>(false);
   const [isDockCollapsed, setIsDockCollapsed] = useState<boolean>(false);
   const [isCodexOpen, setIsCodexOpen] = useState<boolean>(false);
-  const [isPassOpen, setIsPassOpen] = useState<boolean>(false);
-  const [statusLog, setStatusLog] = useState<string>(
-    'KIKOKU EN MANO // LÁSER DE PROFUNDIDAD 3D ACTIVO (RUEDA DEL MOUSE = PROFUNDIDAD Z)'
-  );
+  const [, setStatusLog] = useState<string>('');
   const [flashColor, setFlashColor] = useState<string | null>(null);
   const [slashCallout, setSlashCallout] = useState<SlashCalloutState | null>(null);
   const [impactTrigger, setImpactTrigger] = useState<SgxImpactTrigger | null>(null);
   const [xp, setXp] = useState<number>(350);
-  const [totalCuts, setTotalCuts] = useState<number>(0);
-  const [extractedCores, setExtractedCores] = useState<number>(0);
   const [comboCount, setComboCount] = useState<number>(1);
-  const [missions, setMissions] = useState<SurgicalMission[]>(INITIAL_MISSIONS);
 
   const bridgeRef = useRef<OpeRoomEngineBridge | null>(null);
   const sliceCounterRef = useRef<number>(1);
@@ -118,12 +120,24 @@ export function App() {
   const comboRef = useRef<number>(1);
   comboRef.current = comboCount;
 
-  // Current SGX Guild Rank based on XP
-  const currentGuildRank = useMemo(() => resolveGuildRank(xp), [xp]);
+  const handleCloseTutorial = useCallback((dontShowAgain: boolean) => {
+    setIsTutorialOpen(false);
+    if (dontShowAgain) {
+      try {
+        window.localStorage.setItem(TUTORIAL_STORAGE_KEY, '1');
+      } catch {
+        // Ignore storage error
+      }
+    }
+  }, []);
 
-  const activeMission = useMemo(
-    () => missions.find((m) => !m.completed) || missions[missions.length - 1],
-    [missions]
+  const handleEnableHandTrackingFromTutorial = useCallback(
+    (dontShowAgain: boolean) => {
+      setHandTrackingEnabled(true);
+      setInteractionMode('blade');
+      handleCloseTutorial(dontShowAgain);
+    },
+    [handleCloseTutorial]
   );
 
   const triggerScreenFlash = useCallback((colorHex: string) => {
@@ -180,19 +194,8 @@ export function App() {
   }, []);
 
   const awardXpAndCheckMission = useCallback(
-    (action: OpeAbilityId | 'TARGET_LOCK' | 'GUILD_DISCOVERY', basePoints: number) => {
-      let bonus = 0;
-      setMissions((prev) =>
-        prev.map((m) => {
-          if (!m.completed && m.requiredAction === action) {
-            bonus += m.xpReward;
-            sgxAudio.playMissionComplete();
-            return { ...m, completed: true };
-          }
-          return m;
-        })
-      );
-      setXp((prev) => prev + basePoints + bonus);
+    (_action: OpeAbilityId | 'TARGET_LOCK' | 'GUILD_DISCOVERY', basePoints: number) => {
+      setXp((prev) => prev + basePoints);
     },
     []
   );
@@ -202,10 +205,12 @@ export function App() {
     setArenaPreset(preset);
     setBlitzMode(false);
     setBladeDepthOffset(0);
+    setCameraPreset('orbital');
     const fresh = createArenaEntities(preset);
     entitiesRef.current = fresh;
     setTargetIds(fresh.slice(0, 2).map((e) => e.id));
     setEntityVersion((v) => v + 1);
+    bridgeRef.current?.setCameraPreset('orbital');
     bridgeRef.current?.triggerRipple(0, 0, true);
     sgxAudio.playRoomActivate(false);
     setStatusLog(`ESCENARIO CARGADO: ${preset.toUpperCase().replace(/_/g, ' ')}`);
@@ -442,7 +447,6 @@ export function App() {
         );
       }
 
-      setTotalCuts((c) => c + 1);
       setEntityVersion((v) => v + 1);
       setStatusLog(
         `${callout}: ${target.name} SECCIONADO (${depthLabel}) · COMBO ×${nextCombo} (+${xpAward} XP)`
@@ -546,19 +550,22 @@ export function App() {
   }, [awardXpAndCheckMission, kroomActive, roomActive, showSlashCallout, targetIds, triggerScreenFlash, triggerSgxImpactBurst]);
 
   // 5. MES (Scalpel / Reactor Heart Cube Extraction)
-  const handleMes = useCallback(() => {
-    if (!roomActive) {
-      setStatusLog('ALERTA: ACTIVA EL DOMINIO ROOM ANTES DE EJECUTAR MES');
-      return;
-    }
+  const handleMes = useCallback(
+    (specificEntityId?: string) => {
+      if (!roomActive) {
+        setStatusLog('ALERTA: ACTIVA EL DOMINIO ROOM ANTES DE EJECUTAR MES');
+        return;
+      }
 
-    const activeTargets =
-      targetIds.length > 0
-        ? targetIds
-        : entitiesRef.current
-            .filter((e) => !e.isHeartless && e.category !== 'heart_cube')
-            .slice(0, 1)
-            .map((e) => e.id);
+      const activeTargets =
+        typeof specificEntityId === 'string' && specificEntityId
+          ? [specificEntityId]
+          : targetIds.length > 0
+            ? targetIds
+            : entitiesRef.current
+                .filter((e) => !e.isHeartless && e.category !== 'heart_cube')
+                .slice(0, 1)
+                .map((e) => e.id);
 
     let extractedCount = 0;
     activeTargets.forEach((tId, idx) => {
@@ -608,18 +615,19 @@ export function App() {
       }
     });
 
-    if (extractedCount > 0) {
-      sgxAudio.playMes();
-      setExtractedCores((c) => c + extractedCount);
-      setEntityVersion((v) => v + 1);
-      triggerSgxImpactBurst('reactor', 'MES // NÚCLEO EXTRAÍDO', '#00DDFF');
-      showSlashCallout('MES // ESCALPELO', `${extractedCount} CUBO(S) REACTOR EXTRAÍDOS`, '#00DDFF');
-      awardXpAndCheckMission('MES', extractedCount * 110);
-      setStatusLog(`MES: ${extractedCount} NÚCLEO(S) REACTOR EXTRAÍDOS EN CUBO DE CONTENCIÓN`);
-    } else {
-      setStatusLog('MES: EL OBJETIVO YA TIENE SU NÚCLEO EXTRAÍDO');
-    }
-  }, [awardXpAndCheckMission, roomActive, showSlashCallout, targetIds, triggerSgxImpactBurst]);
+      if (extractedCount > 0) {
+        sgxAudio.playMes();
+        setEntityVersion((v) => v + 1);
+        triggerSgxImpactBurst('reactor', 'MES // NÚCLEO EXTRAÍDO', '#00DDFF');
+        showSlashCallout('MES // ESCALPELO', `${extractedCount} CUBO(S) REACTOR EXTRAÍDOS`, '#00DDFF');
+        awardXpAndCheckMission('MES', extractedCount * 110);
+        setStatusLog(`MES: ${extractedCount} NÚCLEO(S) REACTOR EXTRAÍDOS EN CUBO DE CONTENCIÓN`);
+      } else {
+        setStatusLog('MES: EL OBJETIVO YA TIENE SU NÚCLEO EXTRAÍDO');
+      }
+    },
+    [awardXpAndCheckMission, roomActive, showSlashCallout, targetIds, triggerSgxImpactBurst]
+  );
 
   // 6. TAKT (Gravitational Levitation Spires)
   const handleTakt = useCallback(() => {
@@ -731,33 +739,53 @@ export function App() {
     });
   }, [roomActive, showSlashCallout]);
 
-  // 10. Re-Assemble / Reset Current Arena
+  // 10. Re-Assemble / Reset Current Arena & Camera View
   const handleResetArena = useCallback(() => {
     setBlitzMode(false);
     setBladeDepthOffset(0);
+    setCameraPreset('orbital');
     const fresh = createArenaEntities(arenaPreset);
     entitiesRef.current = fresh;
     setTargetIds(fresh.slice(0, 2).map((e) => e.id));
     setEntityVersion((v) => v + 1);
     sgxAudio.playRoomActivate(false);
+    bridgeRef.current?.setCameraPreset('orbital');
     bridgeRef.current?.triggerRipple(0, 0, true);
-    setStatusLog('RE-ENSAMBLAJE COMPLETO: GEOMETRÍAS Y NÚCLEOS RESTAURADOS AL 100%');
+    setStatusLog('RE-ENSAMBLAJE COMPLETO: GEOMETRÍAS, CÁMARA Y NÚCLEOS RESTAURADOS AL 100%');
   }, [arenaPreset]);
 
-  // MediaPipe Hand Gesture Callback
+  // MediaPipe Hand & Mobile Multi-Touch AR Gesture Callback
   const handleHandGestureCommand = useCallback(
     (
-      cmd: 'ROOM_ON' | 'ROOM_OFF' | 'KROOM_TOGGLE' | 'AMPUTATE' | 'MES' | 'SHAMBLES',
-      palmNormal?: THREE.Vector3
+      cmd:
+        | 'ROOM_ON'
+        | 'ROOM_OFF'
+        | 'ROOM_TOGGLE'
+        | 'KROOM_TOGGLE'
+        | 'AMPUTATE'
+        | 'MES'
+        | 'SHAMBLES'
+        | 'GAMMA_KNIFE',
+      palmNormal?: THREE.Vector3,
+      targetEntityId?: string
     ) => {
       if (cmd === 'ROOM_ON') handleToggleRoom(true);
       else if (cmd === 'ROOM_OFF') handleToggleRoom(false);
+      else if (cmd === 'ROOM_TOGGLE') handleToggleRoom();
       else if (cmd === 'KROOM_TOGGLE') handleToggleKroom();
       else if (cmd === 'AMPUTATE') handleAmputate(palmNormal);
-      else if (cmd === 'MES') handleMes();
+      else if (cmd === 'MES') handleMes(targetEntityId);
       else if (cmd === 'SHAMBLES') handleShambles();
+      else if (cmd === 'GAMMA_KNIFE') handleGammaKnife();
     },
-    [handleAmputate, handleMes, handleShambles, handleToggleKroom, handleToggleRoom]
+    [
+      handleAmputate,
+      handleGammaKnife,
+      handleMes,
+      handleShambles,
+      handleToggleKroom,
+      handleToggleRoom,
+    ]
   );
 
   // Global Keyboard Shortcuts
@@ -796,15 +824,17 @@ export function App() {
         setStatusLog('MODO MOVER 3D: ARRASTRA CUALQUIER FRUTA O MODELO SGX POR EL ROOM');
       } else if (e.key === 'l' || e.key === 'L') {
         handleCycleCharacterLook();
-      } else if (e.key === 'p' || e.key === 'P') {
-        setIsPassOpen((prev) => !prev);
+      } else if (e.key === '?' || e.key === 't' || e.key === 'T') {
+        setIsTutorialOpen((prev) => !prev);
       } else if (e.key === 'Escape') {
-        setIsPassOpen(false);
+        setIsTutorialOpen(false);
         setIsCodexOpen(false);
+        setIsMoreOpen(false);
       } else if (e.key === 'r' || e.key === 'R') {
         handleResetArena();
       } else if (e.key === 'h' || e.key === 'H') {
         setIsDockCollapsed((prev) => !prev);
+        setIsMoreOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -823,16 +853,6 @@ export function App() {
     handleToggleKroom,
     handleToggleRoom,
   ]);
-
-  const inspectedEntity = useMemo(() => {
-    if (hoveredEntityId) {
-      return entitiesRef.current.find((e) => e.id === hoveredEntityId) || null;
-    }
-    if (targetIds.length > 0) {
-      return entitiesRef.current.find((e) => e.id === targetIds[0]) || null;
-    }
-    return entitiesRef.current[0] || null;
-  }, [hoveredEntityId, targetIds, entityVersion]);
 
   const entityCount = entitiesRef.current.length;
 
@@ -853,9 +873,9 @@ export function App() {
       data-entity-count={entityCount}
       data-xp={xp}
       data-combo={comboCount}
-      className="relative w-full h-screen overflow-hidden bg-[#050505] text-white select-none"
+      className="relative w-full h-[100dvh] overflow-hidden bg-[#050505] text-white select-none"
     >
-      {/* 12-16 FPS Spatialgineers Impact Frame Burst Overlay (`sgx-impact-frames` skill) */}
+      {/* Impact Frame Burst Overlay */}
       <SgxImpactFrameOverlay trigger={impactTrigger} />
 
       {/* Screen Flash Overlay */}
@@ -866,62 +886,64 @@ export function App() {
         />
       )}
 
-      {/* Kinetic Anime Slash Callout */}
+      {/* Kinetic Slash Callout */}
       {slashCallout && (
         <div
           key={slashCallout.id}
-          className="fixed top-24 left-1/2 -translate-x-1/2 z-20 pointer-events-none text-center px-6 py-2 bg-[#050505]/85 border-l-4 border-r-4"
+          className="fixed top-14 sm:top-16 left-1/2 -translate-x-1/2 z-20 pointer-events-none text-center px-3.5 py-1 sm:px-5 sm:py-1.5 bg-[#050505]/90 border-x-2 max-w-[92vw]"
           style={{ borderColor: slashCallout.color }}
         >
           <div
-            className="sgx-type-title-md tracking-widest uppercase"
+            className="sgx-type-title-sm text-xs sm:text-sm tracking-widest uppercase truncate"
             style={{
               color: slashCallout.color,
-              textShadow: `0 0 18px ${slashCallout.color}`,
+              textShadow: `0 0 14px ${slashCallout.color}`,
             }}
           >
             {slashCallout.text}
           </div>
-          <div className="sgx-type-telemetry text-[11px] text-white mt-0.5">
+          <div className="sgx-type-telemetry text-[10px] sm:text-[11px] text-white mt-0.5 truncate">
             {slashCallout.sub}
           </div>
         </div>
       )}
 
       {/* =====================================================================
-          1. TOP BAR CONTRACT (3 Zones: 1-line Brand · 5 Concise Nav Links · AR / Hand Action)
+          1. COMPACT 3-ZONE SGX TOP HEADER (Fits 375px Mobile & 1440px Desktop)
          ===================================================================== */}
-      <header className="fixed top-0 inset-x-0 z-20 flex items-center justify-between gap-6 px-5 py-3 bg-[#050505]/90 border-b border-[#32527B]/60">
-        {/* Zone 1: Single text element Brand Wordmark */}
+      <header className="fixed top-0 inset-x-0 z-20 h-11 sm:h-12 flex items-center justify-between gap-2 sm:gap-6 px-2.5 sm:px-5 bg-[#050505]/90 border-b border-[#32527B]/55">
+        {/* Zone 1: Brand Wordmark */}
         <a
           href="#top"
           onClick={(e) => {
             e.preventDefault();
             handleSelectArenaPreset('grand_line_sgx');
           }}
-          className="sgx-type-title-sm tracking-wider text-white whitespace-nowrap shrink-0"
+          className="flex items-center gap-2 sgx-type-title-sm text-xs sm:text-sm tracking-wider text-white whitespace-nowrap shrink-0"
         >
-          SGX ROOM // OPE OPE ENGINE
+          <img
+            src="/brand/sgx-gear.svg"
+            alt=""
+            referrerPolicy="no-referrer"
+            className="w-4 h-4 sm:w-5 sm:h-5 object-contain shrink-0"
+          />
+          <span>SGX Room</span>
         </a>
 
-        {/* Zone 2: 5 concise single-line navigation links */}
-        <nav className="hidden md:flex items-center gap-6 text-xs font-semibold uppercase tracking-wider text-[#888888]">
+        {/* Zone 2: Clean Scene Presets (Desktop) */}
+        <nav className="hidden md:flex items-center gap-6 text-xs font-semibold tracking-wide text-[#888888]">
           <button
             onClick={() => handleSelectArenaPreset('grand_line_sgx')}
             className={`hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer pb-0.5 ${
-              arenaPreset === 'grand_line_sgx'
-                ? 'text-[#FDCC0D] border-b border-[#FDCC0D]'
-                : ''
+              arenaPreset === 'grand_line_sgx' ? 'text-[#FDCC0D] border-b border-[#FDCC0D]' : ''
             }`}
           >
-            Lab Grand Line
+            Escenario
           </button>
           <button
             onClick={() => handleSelectArenaPreset('devil_fruits')}
             className={`hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer pb-0.5 ${
-              arenaPreset === 'devil_fruits'
-                ? 'text-[#FDCC0D] border-b border-[#FDCC0D]'
-                : ''
+              arenaPreset === 'devil_fruits' ? 'text-[#FDCC0D] border-b border-[#FDCC0D]' : ''
             }`}
           >
             Frutas del Diablo
@@ -929,50 +951,29 @@ export function App() {
           <button
             onClick={() => handleSelectArenaPreset('six_pillars')}
             className={`hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer pb-0.5 ${
-              arenaPreset === 'six_pillars'
-                ? 'text-[#FDCC0D] border-b border-[#FDCC0D]'
-                : ''
+              arenaPreset === 'six_pillars' ? 'text-[#FDCC0D] border-b border-[#FDCC0D]' : ''
             }`}
           >
             6 Pilares SGX
           </button>
           <button
-            onClick={() => handleSelectArenaPreset('highbot_squad')}
-            className={`hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer pb-0.5 ${
-              arenaPreset === 'highbot_squad'
-                ? 'text-[#FDCC0D] border-b border-[#FDCC0D]'
-                : ''
-            }`}
-          >
-            Trofeos Guild Hall
-          </button>
-          <button
             onClick={() => setIsCodexOpen(true)}
             className="hover:text-[#00DDFF] transition-colors whitespace-nowrap shrink-0 cursor-pointer pb-0.5"
           >
-            Códice & Summit
+            Códice
           </button>
         </nav>
 
-        {/* Zone 3: Primary Spatial AR / SGX Pass / Camera Action */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Zone 3: Tutorial + Camera Hand Tracking + AR */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
-            onClick={() => setIsPassOpen(true)}
-            className="sgx-btn sgx-btn--sm whitespace-nowrap shrink-0"
-            data-testid="open-sgx-pass-btn"
+            onClick={() => setIsTutorialOpen(true)}
+            className="sgx-btn sgx-btn--xs sm:sgx-btn--sm sgx-btn--ghost whitespace-nowrap shrink-0"
+            data-testid="open-tutorial-btn"
+            title="Abrir guía rápida de gestos y controles [?]"
           >
-            <Award className="w-3.5 h-3.5" />
-            SGX PASS [P]
-          </button>
-
-          <button
-            onClick={handleToggleArMode}
-            className={`sgx-btn sgx-btn--sm whitespace-nowrap shrink-0 ${
-              arMode ? 'is-active' : 'sgx-btn--cyan'
-            }`}
-          >
-            <Eye className="w-3.5 h-3.5" />
-            {arMode ? 'MODO AR: ACTIVO [V]' : 'MODO AR [V]'}
+            <HelpCircle className="w-3.5 h-3.5" />
+            <span>Gestos</span>
           </button>
 
           <button
@@ -980,69 +981,58 @@ export function App() {
               setHandTrackingEnabled((prev) => {
                 const next = !prev;
                 if (next) setInteractionMode('blade');
-                setStatusLog(
-                  next
-                    ? 'CÁMARA IA ACTIVA // KIKOKU SE FIJA A TU MANO DERECHA PARA PICAR EN EL AIRE'
-                    : 'MODO ESPADA CON MOUSE ACTIVO // ARRASTRA PARA CORTAR EN 3D'
-                );
                 return next;
               });
             }}
-            className={`sgx-btn sgx-btn--sm whitespace-nowrap shrink-0 ${
+            className={`sgx-btn sgx-btn--xs sm:sgx-btn--sm whitespace-nowrap shrink-0 ${
               handTrackingEnabled ? 'is-active' : 'sgx-btn--ghost'
             }`}
+            title="Activar espada en mano con cámara IA"
           >
             <Camera className="w-3.5 h-3.5" />
-            {handTrackingEnabled ? 'MANO IA: ON' : 'MANO IA'}
+            <span className="sm:hidden">{handTrackingEnabled ? 'IA: ON' : 'Mano IA'}</span>
+            <span className="hidden sm:inline">
+              {handTrackingEnabled ? 'Mano IA: ON' : 'Mano IA'}
+            </span>
+          </button>
+
+          <button
+            onClick={handleToggleArMode}
+            className={`sgx-btn sgx-btn--xs sm:sgx-btn--sm whitespace-nowrap shrink-0 ${
+              arMode ? 'is-active' : 'sgx-btn--cyan'
+            }`}
+            title="Modo Realidad Aumentada [V]"
+          >
+            <Eye className="w-3.5 h-3.5" />
+            <span className="sm:hidden">{arMode ? 'AR: ON' : 'AR'}</span>
+            <span className="hidden sm:inline">{arMode ? 'AR: ON' : 'Modo AR'}</span>
           </button>
         </div>
       </header>
 
       {/* =====================================================================
-          2. SLIM TOP TELEMETRY STRIP (Includes Live 3D Blade Depth & Target Lock)
+          2. MINIMAL CONTEXTUAL BADGE (Combo / Active Touch or AR Hand Gesture)
          ===================================================================== */}
-      <div className="fixed top-14 left-5 z-10 pointer-events-none flex flex-wrap items-center gap-3 text-xs bg-[#050505]/85 border border-[#32527B]/50 px-3.5 py-2">
-        <span
-          className={`sgx-led ${
-            !roomActive
-              ? 'sgx-led--off'
-              : kroomActive || blitzMode || arMode
-              ? 'sgx-led--action'
-              : ''
-          }`}
-        />
-        <span className="sgx-type-telemetry text-[#00DDFF]">
-          {arMode ? 'AR XR: ACTIVO' : roomActive ? (kroomActive ? 'KROOM: DESPERTAR' : 'ROOM: ACTIVO') : 'ROOM: INACTIVO'}
-        </span>
-        <span aria-hidden="true" className="text-[#888888]">
-          ·
-        </span>
-        <span className="sgx-type-telemetry text-[#FDCC0D]">
-          Z-DEPTH: {depthTelemetry.bladeZ >= 0 ? `+${depthTelemetry.bladeZ}` : depthTelemetry.bladeZ}m
-          {depthTelemetry.lockedTargetName ? ` [LOCK: ${depthTelemetry.lockedTargetName}]` : ''}
-        </span>
-        <span aria-hidden="true" className="text-[#888888]">
-          ·
-        </span>
-        <span className="sgx-type-telemetry text-white">
-          ENTIDADES: {entityCount}
-        </span>
-        <span aria-hidden="true" className="text-[#888888]">
-          ·
-        </span>
-        <span className="sgx-type-telemetry text-[#FDCC0D]">
-          {currentGuildRank.title} ({xp} XP · ×{comboCount})
-        </span>
-        <span aria-hidden="true" className="text-[#888888] hidden xl:inline">
-          ·
-        </span>
-        <span className="sgx-type-telemetry text-[#d6d6d6] hidden xl:inline max-w-[320px] truncate">
-          {statusLog}
-        </span>
-      </div>
+      {(comboCount > 1 || Boolean(handStatus.gestureLabel) || handTrackingEnabled || arMode) && (
+        <div
+          data-testid="active-gesture-badge"
+          className="fixed top-12 sm:top-14 left-2.5 sm:left-5 z-10 pointer-events-none flex items-center gap-2.5 px-2.5 py-1 bg-[#050505]/85 border border-[#32527B]/50 text-[11px] sm:text-xs max-w-[calc(100vw-20px)]"
+        >
+          {(Boolean(handStatus.gestureLabel) || handTrackingEnabled || arMode) && (
+            <span className="sgx-type-telemetry text-[#00DDFF] truncate">
+              {handStatus.gestureLabel || 'KIKOKU EN MANO // ARRASTRA O USA GESTOS'}
+            </span>
+          )}
+          {comboCount > 1 && (
+            <span className="sgx-type-telemetry text-[#FDCC0D] font-bold shrink-0">
+              Combo ×{comboCount}
+            </span>
+          )}
+        </div>
+      )}
 
       {/* =====================================================================
-          3. 100% UNOBSTRUCTED 3D / AR VIEWPORT
+          3. UNOBSTRUCTED 3D / AR VIEWPORT
          ===================================================================== */}
       <main className="w-full h-full">
         <OpeRoomViewport
@@ -1061,7 +1051,7 @@ export function App() {
           handTrackingEnabled={handTrackingEnabled}
           targetIds={targetIds}
           onToggleTarget={handleToggleTarget}
-          onHoverEntity={setHoveredEntityId}
+          onHoverEntity={handleHoverEntity}
           onSliceEntityDirect={handleDirectBladeSlice}
           onBlitzWaveSpawned={() => setEntityVersion((v) => v + 1)}
           onFragmentPruned={() => setEntityVersion((v) => v + 1)}
@@ -1074,371 +1064,461 @@ export function App() {
       </main>
 
       {/* =====================================================================
-          4. UNIFIED COLLAPSIBLE BOTTOM CONTROL DOCK
+          4. ADAPTIVE SGX SPATIAL DOCK (Mobile 6-Button Grid · Desktop 1-Row Console)
          ===================================================================== */}
-      <section
-        aria-label="Consola Quirúrgica Ope Ope"
-        className="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[min(1060px,96vw)] transition-transform duration-200"
-      >
-        {/* Mission Strip + Collapse Handle */}
-        <div className="flex items-center justify-between gap-2 mb-1.5 px-1">
-          <div className="flex items-center gap-2 bg-[#050505]/90 border border-[#32527B]/60 px-3 py-1 text-xs min-w-0">
-            <CheckCircle2 className="w-3.5 h-3.5 text-[#FDCC0D] shrink-0" />
-            <span className="sgx-type-telemetry text-[#FDCC0D] shrink-0">
-              {activeMission.code}:
-            </span>
-            <span className="sgx-type-hud text-white truncate max-w-[320px] sm:max-w-[560px]">
-              {activeMission.instruction}
-            </span>
-          </div>
-
-          <button
-            onClick={() => setIsDockCollapsed((prev) => !prev)}
-            className="sgx-btn sgx-btn--sm sgx-btn--ghost whitespace-nowrap shrink-0"
-          >
-            {isDockCollapsed ? (
-              <>
-                <ChevronUp className="w-3.5 h-3.5" /> MOSTRAR CONTROLES [H]
-              </>
-            ) : (
-              <>
-                <ChevronDown className="w-3.5 h-3.5" /> MODO ZEN [H]
-              </>
-            )}
-          </button>
-        </div>
-
-        {/* Main Hardware Console Dock */}
-        {!isDockCollapsed && (
-          <div className="sgx-panel sgx-panel--solid p-3.5 space-y-3">
-            {/* Row 1: Inspected Target Telemetry + Hand Tracking Status + Camera Presets */}
-            <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-3 pb-2.5 border-b border-[#333333]">
-              <div className="flex items-center gap-2 text-xs min-w-0">
-                <span className="sgx-type-hud text-[#888888] shrink-0">BLANCO:</span>
-                {inspectedEntity ? (
-                  <>
-                    <span className="sgx-type-hud font-bold text-white whitespace-nowrap shrink-0">
-                      {inspectedEntity.name}
-                    </span>
-                    <span aria-hidden="true" className="text-[#888888] shrink-0">
-                      ·
-                    </span>
-                    <span className="sgx-type-telemetry text-[#00DDFF] truncate max-w-[230px]">
-                      {inspectedEntity.subtitle}
-                    </span>
-                    <span aria-hidden="true" className="text-[#888888] shrink-0">
-                      ·
-                    </span>
-                    <span className="sgx-type-telemetry text-[#FDCC0D] whitespace-nowrap shrink-0">
-                      Z:{inspectedEntity.pos.z >= 0 ? `+${inspectedEntity.pos.z.toFixed(1)}` : inspectedEntity.pos.z.toFixed(1)}m · CORTES {inspectedEntity.sliceDepth}/2
-                    </span>
-                  </>
-                ) : (
-                  <span className="sgx-type-telemetry text-[#888888] truncate">
-                    ARRASTRA KIKOKU SOBRE UNA FRUTA O MODELO SGX
-                  </span>
-                )}
-              </div>
-
-              {(handTrackingEnabled || arMode) && (
-                <div className="flex items-center gap-2 text-xs shrink-0">
-                  <span
-                    className={`sgx-led ${
-                      handStatus.leftTracked || handStatus.rightTracked || arMode
-                        ? 'sgx-led--action'
-                        : 'sgx-led--off'
-                    }`}
-                  />
-                  <span className="sgx-type-telemetry text-[#00DDFF]">
-                    {handStatus.gestureLabel}
-                  </span>
-                </div>
-              )}
-
-              {/* Camera View Presets */}
-              <div className="flex items-center gap-1.5 shrink-0">
-                {(
-                  [
-                    { id: 'orbital', label: 'ORBITAL' },
-                    { id: 'surgeon', label: 'CIRUJANO' },
-                    { id: 'tactical_top', label: 'CENITAL' },
-                    { id: 'kroom_close', label: 'KROOM' },
-                  ] as { id: CameraPresetId; label: string }[]
-                ).map((cam) => (
+      {isDockCollapsed ? (
+        <button
+          onClick={() => setIsDockCollapsed(false)}
+          className="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-20 sgx-btn sgx-btn--sm sgx-btn--ghost whitespace-nowrap"
+        >
+          <ChevronUp className="w-3.5 h-3.5" /> Controles [H]
+        </button>
+      ) : (
+        <section
+          aria-label="Controles Ope Ope"
+          className="fixed bottom-2.5 sm:bottom-4 inset-x-0 z-20 flex flex-col items-center gap-2 px-2 pointer-events-none"
+        >
+          {/* Expandable Tactical Drawer (More Powers, Scenes on Mobile, Sliders & Camera) */}
+          {isMoreOpen && (
+            <div className="pointer-events-auto sgx-panel sgx-panel--solid w-full max-w-[440px] md:max-w-[740px] max-h-[56dvh] overflow-y-auto p-3 sm:p-3.5 space-y-2.5">
+              {/* Mobile-Only Row: Scene Presets & Codex */}
+              <div className="md:hidden pb-2 border-b border-[#333333] space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] text-[#888888] font-semibold">
+                  <span>Escenario 3D</span>
                   <button
-                    key={cam.id}
                     onClick={() => {
-                      setCameraPreset(cam.id);
-                      bridgeRef.current?.setCameraPreset(cam.id);
+                      setIsMoreOpen(false);
+                      setIsCodexOpen(true);
                     }}
-                    className={`sgx-btn sgx-btn--sm ${
-                      cameraPreset === cam.id ? 'is-active' : 'sgx-btn--ghost'
+                    className="text-[#00DDFF] underline cursor-pointer"
+                  >
+                    Abrir Códice SGX
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button
+                    onClick={() => {
+                      handleSelectArenaPreset('grand_line_sgx');
+                      setIsMoreOpen(false);
+                    }}
+                    className={`sgx-btn sgx-btn--xs ${
+                      arenaPreset === 'grand_line_sgx' ? 'is-active' : 'sgx-btn--ghost'
                     }`}
                   >
-                    {cam.label}
+                    Escenario
                   </button>
-                ))}
+                  <button
+                    onClick={() => {
+                      handleSelectArenaPreset('devil_fruits');
+                      setIsMoreOpen(false);
+                    }}
+                    className={`sgx-btn sgx-btn--xs ${
+                      arenaPreset === 'devil_fruits' ? 'is-active' : 'sgx-btn--ghost'
+                    }`}
+                  >
+                    Frutas
+                  </button>
+                  <button
+                    onClick={() => {
+                      handleSelectArenaPreset('six_pillars');
+                      setIsMoreOpen(false);
+                    }}
+                    className={`sgx-btn sgx-btn--xs ${
+                      arenaPreset === 'six_pillars' ? 'is-active' : 'sgx-btn--ghost'
+                    }`}
+                  >
+                    6 Pilares
+                  </button>
+                </div>
               </div>
-            </div>
 
-            {/* Row 2: Ope Ope no Mi Primary Surgical Switches */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-1.5">
-              <button
-                onClick={() => handleToggleRoom()}
-                className={`sgx-btn sgx-btn--sm sgx-btn--cyan ${
-                  roomActive ? 'is-active' : ''
-                }`}
-              >
-                <Crosshair className="w-3.5 h-3.5" />
-                {roomActive ? 'ROOM: ON' : 'ROOM'}
-              </button>
-
-              <button
-                onClick={handleToggleKroom}
-                className={`sgx-btn sgx-btn--sm ${kroomActive ? 'is-active' : ''}`}
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                KROOM [K]
-              </button>
-
-              <button
-                onClick={() => handleAmputate()}
-                disabled={!roomActive}
-                className="sgx-btn sgx-btn--sm"
-              >
-                <Scissors className="w-3.5 h-3.5" />
-                AMPUTATE [1]
-              </button>
-
-              <button
-                onClick={handleShambles}
-                disabled={!roomActive}
-                className="sgx-btn sgx-btn--sm sgx-btn--cyan"
-              >
-                <Repeat className="w-3.5 h-3.5" />
-                SHAMBLES [2]
-              </button>
-
-              <button
-                onClick={handleMes}
-                disabled={!roomActive}
-                className="sgx-btn sgx-btn--sm"
-              >
-                <HeartPulse className="w-3.5 h-3.5" />
-                MES [3]
-              </button>
-
-              <button
-                onClick={handleTakt}
-                disabled={!roomActive}
-                className="sgx-btn sgx-btn--sm sgx-btn--cyan"
-              >
-                <ArrowUpCircle className="w-3.5 h-3.5" />
-                TAKT [4]
-              </button>
-
-              <button
-                onClick={handleGammaKnife}
-                disabled={!roomActive}
-                className="sgx-btn sgx-btn--sm"
-              >
-                <Zap className="w-3.5 h-3.5" />
-                GAMMA [5]
-              </button>
-
-              <button
-                onClick={handleScan}
-                className="sgx-btn sgx-btn--sm sgx-btn--ground"
-              >
-                <ScanLine className="w-3.5 h-3.5" />
-                SCAN [6]
-              </button>
-
-              <button
-                onClick={handleToggleBlitz}
-                className={`sgx-btn sgx-btn--sm ${blitzMode ? 'is-active' : ''}`}
-              >
-                <Flame className="w-3.5 h-3.5" />
-                {blitzMode ? 'BLITZ: ON' : 'BLITZ [B]'}
-              </button>
-
-              <button
-                onClick={handleToggleArMode}
-                className={`sgx-btn sgx-btn--sm sgx-btn--cyan ${arMode ? 'is-active' : ''}`}
-              >
-                <Eye className="w-3.5 h-3.5" />
-                {arMode ? 'AR: ON' : 'AR [V]'}
-              </button>
-            </div>
-
-            {/* Row 3: Hand Mode Selector (ESPADA / ÓRBITA / MOVER), 3D Depth Slider, Cut Angle & Utilities */}
-            <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 pt-2 border-t border-[#333333]">
-              {/* Tactile 3-Way Hand Mode Selector */}
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  onClick={() => {
-                    setInteractionMode('blade');
-                    setStatusLog(
-                      'MODO ESPADA KIKOKU: ARRASTRA PARA CORTAR EN 3D (RUEDA MOUSE = PROFUNDIDAD Z)'
-                    );
-                  }}
-                  className={`sgx-btn sgx-btn--sm ${
-                    interactionMode === 'blade' ? 'is-active' : 'sgx-btn--ghost'
-                  }`}
-                >
-                  <Swords className="w-3.5 h-3.5" />
-                  ESPADA [E]
-                </button>
-                <button
-                  onClick={() => {
-                    setInteractionMode('orbit');
-                    setStatusLog('MODO ÓRBITA 360°: ROTA CÁMARA O HAZ CLIC PARA FIJAR BLANCO');
-                  }}
-                  className={`sgx-btn sgx-btn--sm ${
-                    interactionMode === 'orbit' ? 'sgx-btn--cyan is-active' : 'sgx-btn--ghost'
-                  }`}
-                >
-                  <Orbit className="w-3.5 h-3.5" />
-                  ÓRBITA [O]
-                </button>
+              {/* Mobile-Only Row: Quick Powers hidden from the 6-button mobile bar */}
+              <div className="md:hidden grid grid-cols-4 gap-1.5 pb-2 border-b border-[#333333]">
                 <button
                   onClick={() => {
                     setInteractionMode('telekinesis');
-                    setStatusLog('MODO MOVER 3D: ARRASTRA ENTIDADES LIBREMENTE CON TELEQUINESIS');
+                    setIsMoreOpen(false);
                   }}
-                  className={`sgx-btn sgx-btn--sm ${
+                  className={`sgx-btn sgx-btn--xs ${
                     interactionMode === 'telekinesis'
                       ? 'sgx-btn--cyan is-active'
                       : 'sgx-btn--ghost'
                   }`}
                 >
-                  <Move className="w-3.5 h-3.5" />
-                  MOVER [M]
+                  <Move className="w-3 h-3" /> Mover
+                </button>
+                <button
+                  onClick={handleShambles}
+                  disabled={!roomActive}
+                  className="sgx-btn sgx-btn--xs sgx-btn--cyan"
+                >
+                  <Repeat className="w-3 h-3" /> Shambles
+                </button>
+                <button
+                  onClick={() => handleMes()}
+                  disabled={!roomActive}
+                  className="sgx-btn sgx-btn--xs"
+                >
+                  <HeartPulse className="w-3 h-3" /> Mes
+                </button>
+                <button
+                  onClick={handleToggleBlitz}
+                  className={`sgx-btn sgx-btn--xs ${
+                    blitzMode ? 'is-active' : 'sgx-btn--ghost'
+                  }`}
+                >
+                  <Flame className="w-3 h-3" /> Blitz
                 </button>
               </div>
 
-              {/* 3D Blade Z-Depth Slider (plus auto-depth ray lock) */}
-              <div className="flex items-center gap-1.5 w-[168px] shrink-0">
-                <span className="sgx-type-caption text-[#888888] whitespace-nowrap">
-                  PROF. Z:
-                </span>
-                <input
-                  type="range"
-                  min={-4.0}
-                  max={4.0}
-                  step={0.2}
-                  value={bladeDepthOffset}
-                  onChange={(e) => setBladeDepthOffset(Number(e.target.value))}
-                  className="sgx-range"
-                  aria-label="Offset de profundidad 3D de la espada"
-                />
-                <span className="sgx-type-telemetry text-[#FDCC0D] w-10 text-right shrink-0">
-                  {bladeDepthOffset >= 0 ? `+${bladeDepthOffset.toFixed(1)}` : bladeDepthOffset.toFixed(1)}m
-                </span>
+              {/* Advanced Ope Ope Techniques + Camera Angles */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="grid grid-cols-4 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto">
+                  <button
+                    onClick={() => handleAmputate()}
+                    disabled={!roomActive}
+                    className="sgx-btn sgx-btn--xs"
+                  >
+                    <Scissors className="w-3 h-3" /> Amputate
+                  </button>
+                  <button
+                    onClick={handleTakt}
+                    disabled={!roomActive}
+                    className="sgx-btn sgx-btn--xs sgx-btn--cyan"
+                  >
+                    <ArrowUpCircle className="w-3 h-3" /> Takt
+                  </button>
+                  <button
+                    onClick={handleGammaKnife}
+                    disabled={!roomActive}
+                    className="sgx-btn sgx-btn--xs"
+                  >
+                    <Zap className="w-3 h-3" /> Gamma
+                  </button>
+                  <button onClick={handleScan} className="sgx-btn sgx-btn--xs sgx-btn--ground">
+                    <ScanLine className="w-3 h-3" /> Scan
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-4 sm:flex items-center gap-1 w-full sm:w-auto">
+                  {(
+                    [
+                      { id: 'orbital', label: 'Orbital' },
+                      { id: 'surgeon', label: 'Cirujano' },
+                      { id: 'tactical_top', label: 'Cenital' },
+                      { id: 'kroom_close', label: 'Kroom' },
+                    ] as { id: CameraPresetId; label: string }[]
+                  ).map((cam) => (
+                    <button
+                      key={cam.id}
+                      onClick={() => {
+                        setCameraPreset(cam.id);
+                        bridgeRef.current?.setCameraPreset(cam.id);
+                      }}
+                      className={`sgx-btn sgx-btn--xs ${
+                        cameraPreset === cam.id ? 'is-active' : 'sgx-btn--ghost'
+                      }`}
+                    >
+                      {cam.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              {/* Surgical Cut Plane Angle Slider */}
-              <div className="flex items-center gap-1.5 w-[155px] shrink-0">
-                <span className="sgx-type-caption text-[#888888] whitespace-nowrap">
-                  CORTE:
-                </span>
-                <input
-                  type="range"
-                  min={0}
-                  max={180}
-                  value={cutAngleDeg}
-                  onChange={(e) => setCutAngleDeg(Number(e.target.value))}
-                  className="sgx-range"
-                  aria-label="Ángulo de corte Amputate"
-                />
-                <span className="sgx-type-telemetry text-[#00DDFF] w-8 text-right shrink-0">
-                  {cutAngleDeg}°
-                </span>
+              {/* Calibration Sliders & Shader / Utility Toggles */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-[#333333]">
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] text-[#888888] whitespace-nowrap w-14">
+                    Prof. Z:
+                  </span>
+                  <input
+                    type="range"
+                    min={-4.0}
+                    max={4.0}
+                    step={0.2}
+                    value={bladeDepthOffset}
+                    onChange={(e) => setBladeDepthOffset(Number(e.target.value))}
+                    className="sgx-range flex-1"
+                    aria-label="Profundidad 3D de la espada"
+                  />
+                  <span className="sgx-type-telemetry text-[#FDCC0D] text-xs w-10 text-right shrink-0">
+                    {bladeDepthOffset >= 0
+                      ? `+${bladeDepthOffset.toFixed(1)}`
+                      : bladeDepthOffset.toFixed(1)}
+                    m
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] text-[#888888] whitespace-nowrap w-14">
+                    Ángulo:
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={180}
+                    value={cutAngleDeg}
+                    onChange={(e) => setCutAngleDeg(Number(e.target.value))}
+                    className="sgx-range flex-1"
+                    aria-label="Ángulo de corte"
+                  />
+                  <span className="sgx-type-telemetry text-[#00DDFF] text-xs w-8 text-right shrink-0">
+                    {cutAngleDeg}°
+                  </span>
+                </div>
               </div>
 
-              {/* Utility Buttons (Look Shader Switcher, Laser, Lite, Audio, Reset) */}
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  onClick={handleCycleCharacterLook}
-                  className={`sgx-btn sgx-btn--sm ${
-                    characterLook !== 'orig' ? 'is-active' : 'sgx-btn--cyan'
-                  }`}
-                  data-testid="cycle-look-btn"
-                  title="Cambiar shader 3D (Original, Toon SGX, Holograma, Cromo, Blueprint, Arcilla)"
-                >
-                  <Palette className="w-3.5 h-3.5" />
-                  LOOK: {activeLookInfo.label} [L]
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-1.5 pt-2 border-t border-[#333333]">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    onClick={handleCycleCharacterLook}
+                    className={`sgx-btn sgx-btn--xs ${
+                      characterLook !== 'orig' ? 'is-active' : 'sgx-btn--cyan'
+                    }`}
+                    data-testid="cycle-look-btn"
+                  >
+                    <Palette className="w-3.5 h-3.5" /> Look: {activeLookInfo.label}
+                  </button>
+                  <button
+                    onClick={() => setShowCutPreview((p) => !p)}
+                    className={`sgx-btn sgx-btn--xs ${
+                      showCutPreview ? 'sgx-btn--cyan is-active' : 'sgx-btn--ghost'
+                    }`}
+                  >
+                    Láser
+                  </button>
+                  <button
+                    onClick={() => setLiteMode((p) => !p)}
+                    className={`sgx-btn sgx-btn--xs ${
+                      liteMode ? 'is-active' : 'sgx-btn--ghost'
+                    }`}
+                  >
+                    {liteMode ? 'Ligero: ON' : 'Ligero'}
+                  </button>
+                </div>
 
-                <button
-                  onClick={() => setShowCutPreview((p) => !p)}
-                  className={`sgx-btn sgx-btn--sm ${
-                    showCutPreview ? 'sgx-btn--cyan is-active' : 'sgx-btn--ghost'
-                  }`}
-                >
-                  LÁSER
-                </button>
-
-                <button
-                  onClick={() => setLiteMode((p) => !p)}
-                  className={`sgx-btn sgx-btn--sm ${
-                    liteMode ? 'is-active' : 'sgx-btn--ghost'
-                  }`}
-                >
-                  {liteMode ? 'LIGERO: ON' : 'LIGERO'}
-                </button>
-
-                <button
-                  onClick={() => {
-                    setAudioMuted((prev) => {
-                      const next = !prev;
-                      sgxAudio.muted = next;
-                      return next;
-                    });
-                  }}
-                  className="sgx-btn sgx-btn--sm sgx-btn--ghost"
-                  aria-label="Alternar sonido"
-                >
-                  {audioMuted ? (
-                    <VolumeX className="w-3.5 h-3.5 text-[#888888]" />
-                  ) : (
-                    <Volume2 className="w-3.5 h-3.5 text-[#00DDFF]" />
-                  )}
-                </button>
-
-                <button
-                  onClick={handleResetArena}
-                  className="sgx-btn sgx-btn--sm sgx-btn--ground"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  RECONSTRUIR [R]
-                </button>
+                <div className="flex items-center gap-1.5 md:hidden">
+                  <button
+                    onClick={() => {
+                      setAudioMuted((prev) => {
+                        const next = !prev;
+                        sgxAudio.muted = next;
+                        return next;
+                      });
+                    }}
+                    className="sgx-btn sgx-btn--xs sgx-btn--ghost"
+                    aria-label="Alternar sonido"
+                  >
+                    {audioMuted ? (
+                      <VolumeX className="w-3.5 h-3.5 text-[#888888]" />
+                    ) : (
+                      <Volume2 className="w-3.5 h-3.5 text-[#00DDFF]" />
+                    )}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsDockCollapsed(true);
+                      setIsMoreOpen(false);
+                    }}
+                    className="sgx-btn sgx-btn--xs sgx-btn--ghost"
+                  >
+                    <EyeOff className="w-3.5 h-3.5" /> Ocultar UI
+                  </button>
+                </div>
               </div>
             </div>
+          )}
+
+          {/* 4A. MOBILE PRIMARY DOCK (md:hidden) — Single non-wrapping 6-button tactile bar */}
+          <div className="pointer-events-auto md:hidden sgx-panel sgx-panel--solid w-full max-w-[440px] grid grid-cols-6 gap-1 p-1.5">
+            <button
+              onClick={() => setInteractionMode('blade')}
+              className={`sgx-btn sgx-btn--dock ${
+                interactionMode === 'blade' ? 'is-active' : 'sgx-btn--ghost'
+              }`}
+            >
+              <Swords className="w-4 h-4" />
+              <span>Cortar</span>
+            </button>
+            <button
+              onClick={() => setInteractionMode('telekinesis')}
+              className={`sgx-btn sgx-btn--dock ${
+                interactionMode === 'telekinesis' ? 'sgx-btn--cyan is-active' : 'sgx-btn--ghost'
+              }`}
+            >
+              <Move className="w-4 h-4" />
+              <span>Mover</span>
+            </button>
+            <button
+              onClick={() => handleToggleRoom()}
+              className={`sgx-btn sgx-btn--dock sgx-btn--cyan ${
+                roomActive ? 'is-active' : ''
+              }`}
+            >
+              <Crosshair className="w-4 h-4" />
+              <span>Room</span>
+            </button>
+            <button
+              onClick={handleToggleKroom}
+              className={`sgx-btn sgx-btn--dock ${kroomActive ? 'is-active' : ''}`}
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>Kroom</span>
+            </button>
+            <button
+              onClick={handleResetArena}
+              className="sgx-btn sgx-btn--dock sgx-btn--ground"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Reset</span>
+            </button>
+            <button
+              onClick={() => setIsMoreOpen((p) => !p)}
+              className={`sgx-btn sgx-btn--dock ${
+                isMoreOpen ? 'sgx-btn--cyan is-active' : 'sgx-btn--ghost'
+              }`}
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+              <span>Más</span>
+            </button>
           </div>
-        )}
-      </section>
+
+          {/* 4B. DESKTOP PRIMARY DOCK (hidden md:flex) — Sleek 1-Row SGX Hardware Console */}
+          <div className="pointer-events-auto hidden md:flex sgx-panel sgx-panel--solid items-center justify-center gap-1.5 px-3 py-2 max-w-[96vw]">
+            <button
+              onClick={() => setInteractionMode('blade')}
+              className={`sgx-btn sgx-btn--sm whitespace-nowrap shrink-0 ${
+                interactionMode === 'blade' ? 'is-active' : 'sgx-btn--ghost'
+              }`}
+              title="Arrastra para cortar con Kikoku [E]"
+            >
+              <Swords className="w-3.5 h-3.5" /> Cortar
+            </button>
+            <button
+              onClick={() => setInteractionMode('telekinesis')}
+              className={`sgx-btn sgx-btn--sm whitespace-nowrap shrink-0 ${
+                interactionMode === 'telekinesis' ? 'sgx-btn--cyan is-active' : 'sgx-btn--ghost'
+              }`}
+              title="Mover objetos en 3D [M]"
+            >
+              <Move className="w-3.5 h-3.5" /> Mover
+            </button>
+
+            <span className="w-px h-5 bg-[#333333] mx-0.5" aria-hidden="true" />
+
+            <button
+              onClick={() => handleToggleRoom()}
+              className={`sgx-btn sgx-btn--sm sgx-btn--cyan whitespace-nowrap shrink-0 ${
+                roomActive ? 'is-active' : ''
+              }`}
+              title="Activar/apagar dominio ROOM [Espacio]"
+            >
+              <Crosshair className="w-3.5 h-3.5" /> Room
+            </button>
+            <button
+              onClick={handleToggleKroom}
+              className={`sgx-btn sgx-btn--sm whitespace-nowrap shrink-0 ${
+                kroomActive ? 'is-active' : ''
+              }`}
+              title="Espada dorada extendida [K]"
+            >
+              <Sparkles className="w-3.5 h-3.5" /> Kroom
+            </button>
+            <button
+              onClick={handleShambles}
+              disabled={!roomActive}
+              className="sgx-btn sgx-btn--sm sgx-btn--cyan whitespace-nowrap shrink-0"
+              title="Intercambiar posiciones [2]"
+            >
+              <Repeat className="w-3.5 h-3.5" /> Shambles
+            </button>
+            <button
+              onClick={() => handleMes()}
+              disabled={!roomActive}
+              className="sgx-btn sgx-btn--sm whitespace-nowrap shrink-0"
+              title="Extraer núcleo [3]"
+            >
+              <HeartPulse className="w-3.5 h-3.5" /> Mes
+            </button>
+
+            <span className="w-px h-5 bg-[#333333] mx-0.5" aria-hidden="true" />
+
+            <button
+              onClick={handleToggleBlitz}
+              className={`sgx-btn sgx-btn--sm whitespace-nowrap shrink-0 ${
+                blitzMode ? 'is-active' : 'sgx-btn--ghost'
+              }`}
+              title="Oleadas aéreas para cortar [B]"
+            >
+              <Flame className="w-3.5 h-3.5" /> Blitz
+            </button>
+            <button
+              onClick={handleResetArena}
+              className="sgx-btn sgx-btn--sm sgx-btn--ground whitespace-nowrap shrink-0"
+              title="Reconstruir todo [R]"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Reset
+            </button>
+            <button
+              onClick={() => setIsMoreOpen((p) => !p)}
+              className={`sgx-btn sgx-btn--sm whitespace-nowrap shrink-0 ${
+                isMoreOpen ? 'sgx-btn--cyan is-active' : 'sgx-btn--ghost'
+              }`}
+              title="Más poderes y ajustes"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              {isMoreOpen ? <ChevronDown className="w-3.5 h-3.5" /> : 'Más'}
+            </button>
+            <button
+              onClick={() => {
+                setAudioMuted((prev) => {
+                  const next = !prev;
+                  sgxAudio.muted = next;
+                  return next;
+                });
+              }}
+              className="sgx-btn sgx-btn--sm sgx-btn--ghost shrink-0"
+              aria-label="Alternar sonido"
+            >
+              {audioMuted ? (
+                <VolumeX className="w-3.5 h-3.5 text-[#888888]" />
+              ) : (
+                <Volume2 className="w-3.5 h-3.5 text-[#00DDFF]" />
+              )}
+            </button>
+            <button
+              onClick={() => {
+                setIsDockCollapsed(true);
+                setIsMoreOpen(false);
+              }}
+              className="sgx-btn sgx-btn--sm sgx-btn--ghost shrink-0"
+              aria-label="Ocultar controles"
+              title="Ocultar controles [H]"
+            >
+              <EyeOff className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* =====================================================================
-          5. SGX CODEX & OPERATIONS MANUAL MODAL
+          5. QUICK GESTURE & CONTROLS TUTORIAL (Auto-opens on first visit)
+         ===================================================================== */}
+      <QuickTutorialModal
+        isOpen={isTutorialOpen}
+        onClose={handleCloseTutorial}
+        onEnableHandTrackingAndClose={handleEnableHandTrackingFromTutorial}
+        isFirstVisit={isFirstVisitTutorial}
+      />
+
+      {/* =====================================================================
+          6. SGX CODEX & OPERATIONS MANUAL MODAL
          ===================================================================== */}
       <CodexModal
         isOpen={isCodexOpen}
         onClose={() => setIsCodexOpen(false)}
         currentXp={xp}
         onSelectPreset={handleSelectArenaPreset}
-      />
-
-      {/* =====================================================================
-          6. HIGHBOT SGX PASS & 6-PILLAR HOLO CARD MODAL (`highbot-sgx-pass` skill)
-         ===================================================================== */}
-      <SgxPassModal
-        isOpen={isPassOpen}
-        onClose={() => setIsPassOpen(false)}
-        xp={xp}
-        totalCuts={totalCuts}
-        extractedCores={extractedCores}
-        missions={missions}
       />
     </div>
   );
