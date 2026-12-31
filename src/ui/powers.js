@@ -1,41 +1,41 @@
-// Textos de la guía, call-outs y tutorial (todo en un sitio para editarlos fácil).
+// Textos de la guía, los avisos grandes y el tutorial (todo en un sitio para editarlos fácil).
+import { Hand, Grab, HeartPulse, Pointer, Shuffle, Slice, Crosshair, CircleDashed } from 'lucide-react';
 
 export const POSE_LABEL = {
-  none: 'Sin mano',
-  other: 'Mano',
-  open: 'Palma abierta',
-  fist: 'Puño',
-  victory: 'Dos dedos',
-  'pinch-index': 'Pinza índice',
-  'pinch-pinky': 'Pinza meñique',
+  none: 'sin mano',
+  other: 'lista',
+  open: 'palma',
+  fist: 'puño',
+  victory: 'dos dedos',
+  'pinch-index': 'pinza índice',
+  'pinch-pinky': 'pinza meñique',
 };
 
 export const POWERS = [
-  { id: 'room', hand: 'left', pose: 'open', glyph: '🖐️', name: 'ROOM', jp: 'ルーム', how: 'Palma abajo · mantén', what: 'Abre el dominio. Todo poder ocurre dentro.' },
-  { id: 'amputate', hand: 'left', pose: 'pinch-index', glyph: '👌', name: 'Amputate', jp: 'アンピュテート', how: 'Pinza pulgar + índice', what: 'Corta los targets. El corte sigue la dirección de tus dedos: inclina la mano para cambiar el ángulo.', room: true },
-  { id: 'mes', hand: 'left', pose: 'pinch-pinky', glyph: '🤙', name: 'Mes', jp: 'メス', how: 'Pinza pulgar + meñique', what: 'Extrae el corazón. Repite para devolverlo.', room: true },
-  { id: 'shambles', hand: 'left', pose: 'victory', glyph: '✌️', name: 'Shambles', jp: 'シャンブルズ', how: 'Dos dedos', what: 'Intercambia los targets. Con uno solo: lo trae a tu mano derecha.', room: true },
-  { id: 'collapse', hand: 'left', pose: 'fist', glyph: '✊', name: 'Cerrar ROOM', jp: '', how: 'Puño · mantén', what: 'Colapsa el dominio.', room: true },
-  { id: 'target', hand: 'right', pose: 'pinch-pinky', glyph: '🤙', name: 'Target', jp: '', how: 'Apunta + pinza meñique', what: 'Fija o suelta. En el vacío limpia todos.' },
-  { id: 'takt', hand: 'right', pose: 'pinch-index', glyph: '👌', name: 'Takt', jp: 'タクト', how: 'Apunta + pinza índice', what: 'Telequinesis. Suelta en movimiento para lanzar.', room: true },
+  { id: 'room', hand: 'left', pose: 'open', Icon: CircleDashed, name: 'Room', jp: 'ルーム', how: 'Palma hacia abajo, y aguanta', what: 'Abre tu dominio. Todo pasa ahí adentro.', raton: 'Botón Room, o la tecla espacio' },
+  { id: 'amputate', hand: 'left', pose: 'pinch-index', Icon: Slice, name: 'Amputate', jp: 'アンピュテート', how: 'Pulgar con índice', what: 'Machetazo a los targets. El corte sigue la dirección de tus dedos.', raton: 'Arrastra en lo vacío por encima de las piezas', room: true },
+  { id: 'mes', hand: 'left', pose: 'pinch-pinky', Icon: HeartPulse, name: 'Mes', jp: 'メス', how: 'Pulgar con meñique', what: 'Saca el corazón en su cubo. Repite para devolverlo.', raton: 'Botón Mes', room: true },
+  { id: 'shambles', hand: 'left', pose: 'victory', Icon: Shuffle, name: 'Shambles', jp: 'シャンブルズ', how: 'Dos dedos', what: 'Cambia de sitio los targets. Con uno solo, lo trae a tu otra mano.', raton: 'Botón Shambles', room: true },
+  { id: 'collapse', hand: 'left', pose: 'fist', Icon: Grab, name: 'Cerrar', jp: '', how: 'Puño, y aguanta', what: 'Cierra el Room. Lo cortado se queda cortado.', raton: 'Botón Room otra vez', room: true },
+  { id: 'target', hand: 'right', pose: 'pinch-pinky', Icon: Crosshair, name: 'Target', jp: '', how: 'Apunta, y pulgar con meñique', what: 'Fija o suelta una pieza. En lo vacío, las suelta todas.', raton: 'Toca la pieza' },
+  { id: 'takt', hand: 'right', pose: 'pinch-index', Icon: Hand, name: 'Takt', jp: 'タクト', how: 'Apunta, y pulgar con índice', what: 'La mueves sin tocarla. Suéltala andando y sale volando.', raton: 'Arrastra la pieza', room: true },
 ];
 
-// Eventos del mundo que disparan el texto grande estilo anime.
+// Eventos del mundo que disparan el texto grande.
 export const CALLOUTS = {
-  'room-open': { text: 'ROOM', jp: 'ルーム' },
-  cut: { text: 'AMPUTATE', jp: 'アンピュテート' },
-  mes: { text: 'MES', jp: 'メス' },
-  shambles: { text: 'SHAMBLES', jp: 'シャンブルズ' },
-  'tact-grab': { text: 'TAKT', jp: 'タクト', small: true },
+  'room-open': { text: 'Room', jp: 'ルーム', pr: 'Se prendió el batey' },
+  tajo: { text: 'Amputate', jp: 'アンピュテート', pr: '¡Zumba!', si: 'cut' },
+  mes: { text: 'Mes', jp: 'メス', pr: 'Con el corazón en la mano' },
+  shambles: { text: 'Shambles', jp: 'シャンブルズ', pr: '¡Wepa!' },
 };
 
 export const TUTORIAL = [
-  { id: 'hands', title: 'Muestra ambas manos', body: 'Ponte a ~1 m de la cámara con buena luz. Verás un cursor cian (izquierda) y uno magenta (derecha).', glyph: '🙌' },
-  { id: 'room-open', title: 'Abre tu ROOM', body: 'Mano izquierda abierta, palma hacia abajo. Mantén hasta que se llene el anillo.', glyph: '🖐️' },
-  { id: 'target-on', title: 'Fija un target', body: 'Con la derecha, apunta a una fruta y toca el meñique con el pulgar.', glyph: '🤙' },
-  { id: 'cut', title: 'Amputate', body: 'Izquierda: toca el índice con el pulgar. El corte sigue la dirección de tus dedos: inclina la mano para cambiar el ángulo.', glyph: '👌' },
-  { id: 'mes', title: 'Mes', body: 'Izquierda: pulgar con meñique. Saca el corazón de la fruta (repite para devolverlo).', glyph: '🤙' },
-  { id: 'shambles', title: 'Shambles', body: 'Fija dos targets con la derecha y haz ✌️ con la izquierda para intercambiarlos.', glyph: '✌️' },
-  { id: 'tact-grab', title: 'Takt', body: 'Derecha: pinza con el índice sobre una pieza y arrástrala. Suéltala en movimiento para lanzarla.', glyph: '👌' },
-  { id: 'room-collapse', title: 'Cierra el ROOM', body: 'Izquierda: puño sostenido hasta que el anillo rojo se complete.', glyph: '✊' },
+  { id: 'hands', title: 'Enseña las dos manos', body: 'A un metro de la cámara y con buena luz. La izquierda manda en cian; la derecha, en amarillo.', Icon: Pointer },
+  { id: 'room-open', title: 'Abre tu Room', body: 'Mano izquierda abierta, palma hacia abajo. Aguanta hasta que cierre el anillo.', Icon: CircleDashed },
+  { id: 'target-on', title: 'Fija un target', body: 'Con la derecha apunta a una pieza y toca el meñique con el pulgar.', Icon: Crosshair },
+  { id: 'cut', title: 'Amputate', body: 'Izquierda: toca el índice con el pulgar. Inclina la mano y cambia el ángulo del machetazo.', Icon: Slice },
+  { id: 'mes', title: 'Mes', body: 'Izquierda: pulgar con meñique. Sale el corazón; repite y vuelve a su sitio.', Icon: HeartPulse },
+  { id: 'shambles', title: 'Shambles', body: 'Fija dos piezas con la derecha y saca dos dedos con la izquierda.', Icon: Shuffle },
+  { id: 'tact-grab', title: 'Takt', body: 'Derecha: pulgar con índice sobre una pieza, y llévatela. Suéltala andando.', Icon: Hand },
+  { id: 'room-collapse', title: 'Cierra el Room', body: 'Izquierda: puño, y aguanta hasta que cierre el anillo rojo.', Icon: Grab },
 ];

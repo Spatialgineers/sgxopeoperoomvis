@@ -4,9 +4,9 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Grid, OrbitControls, PerformanceMonitor, Sparkles } from '@react-three/drei';
+import { OrbitControls, PerformanceMonitor, useGLTF } from '@react-three/drei';
 import { Bloom, ChromaticAberration, EffectComposer, Vignette } from '@react-three/postprocessing';
-import { BRAND } from '../config.js';
+import { MACHETE } from '../config.js';
 import { world } from '../core/instance.js';
 import { bus } from '../core/store.js';
 import { Controller } from './Controller.jsx';
@@ -14,6 +14,9 @@ import { RoomDome } from './RoomDome.jsx';
 import { Entities } from './Entities.jsx';
 import { HandCursors } from './HandCursors.jsx';
 import { Effects } from './Effects.jsx';
+import { Lugar } from './Lugar.jsx';
+import { Puntero } from './Puntero.jsx';
+import { visor } from './visor.js';
 
 // Re-renderiza la lista de entidades solo cuando el mundo cambia de estructura.
 function WorldEntities() {
@@ -28,82 +31,76 @@ function PostFX() {
   const kick = useRef(0);
   useEffect(() => bus.on((ev) => {
     if (ev.type === 'shambles') kick.current = 1;
-    else if (ev.type === 'cut' || ev.type === 'room-open') kick.current = Math.max(kick.current, 0.6);
+    else if (ev.type === 'tajo' || ev.type === 'room-open') kick.current = Math.max(kick.current, 0.6);
   }), []);
   useFrame((_, dt) => {
     kick.current = Math.max(0, kick.current - dt * 2.5);
-    const o = 0.0006 + kick.current * 0.012;
+    const o = 0.0003 + kick.current * 0.01;
     ca.current?.offset.set(o, o * 0.6);
   });
   return (
     <EffectComposer disableNormalPass multisampling={0}>
-      <Bloom luminanceThreshold={0.55} luminanceSmoothing={0.2} intensity={0.9} mipmapBlur />
-      <ChromaticAberration ref={ca} offset={new THREE.Vector2(0.0006, 0.0004)} radialModulation={false} />
-      <Vignette eskil={false} offset={0.15} darkness={0.85} />
+      <Bloom luminanceThreshold={0.86} luminanceSmoothing={0.2} intensity={0.55} mipmapBlur />
+      <ChromaticAberration ref={ca} offset={new THREE.Vector2(0.0003, 0.0002)} radialModulation={false} />
+      <Vignette eskil={false} offset={0.2} darkness={0.6} />
     </EffectComposer>
   );
 }
 
-// En pantallas angostas (móvil vertical) alejamos la cámara para que quepan las tres frutas.
-const HALF_WIDTH = 9.5;
-function ResponsiveCamera() {
-  const { camera, size, controls } = useThree();
+// La cámara encuadra #hueco, la parte que ningún panel tapa. En pantallas angostas se aleja para que quepa la mesa.
+const MEDIO_ANCHO = 9, MEDIO_ALTO = 5;
+function Encuadre() {
+  const { camera, size, controls, gl } = useThree();
   useEffect(() => {
-    const aspect = size.width / size.height;
-    const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const dist = THREE.MathUtils.clamp(HALF_WIDTH / (tanHalf * aspect), 24, 60);
-    const target = controls?.target ?? new THREE.Vector3();
-    camera.position.sub(target).setLength(dist).add(target);
-    camera.updateProjectionMatrix();
-  }, [camera, size.width, size.height, controls]);
+    const hueco = document.getElementById('hueco');
+    const mide = () => {
+      const c = gl.domElement.getBoundingClientRect(), h = hueco?.getBoundingClientRect();
+      if (!c.width || !c.height) return;
+      const r = h && h.width > 40 && h.height > 40 ? h : c;
+      const cx = r.left + r.width / 2 - c.left, cy = r.top + r.height / 2 - c.top;
+      visor.x = (cx / c.width) * 2 - 1; visor.y = 1 - (cy / c.height) * 2;
+      visor.w = r.width / c.width; visor.h = r.height / c.height;
+      camera.setViewOffset(c.width, c.height, c.width / 2 - cx, c.height / 2 - cy, c.width, c.height);
+      const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const dist = THREE.MathUtils.clamp(Math.max((MEDIO_ANCHO * c.height) / (tan * r.width), (MEDIO_ALTO * c.height) / (tan * r.height)), 20, 58);
+      const target = controls?.target ?? new THREE.Vector3();
+      camera.position.sub(target).setLength(dist).add(target);
+      camera.updateProjectionMatrix();
+    };
+    let pedido = 0;
+    const luego = () => { pedido ||= requestAnimationFrame(() => { pedido = 0; mide(); }); };
+    mide();
+    const ro = new ResizeObserver(luego);
+    if (hueco) ro.observe(hueco);
+    ro.observe(gl.domElement);
+    return () => { ro.disconnect(); cancelAnimationFrame(pedido); };
+  }, [camera, controls, gl, size.width, size.height]);
   return null;
 }
 
-function Stage() {
-  return (
-    <>
-      <color attach="background" args={[BRAND.NAVY]} />
-      <fog attach="fog" args={[BRAND.NAVY, 40, 110]} />
-      <ambientLight intensity={0.35} />
-      <directionalLight position={[10, 20, 10]} intensity={1.6} />
-      <directionalLight position={[-12, -6, -10]} intensity={2.2} color={BRAND.CYAN} />
-      <pointLight position={[0, -3, 6]} intensity={25} color={BRAND.MAGENTA} distance={30} />
-      <Grid
-        position={[0, -5, 0]}
-        infiniteGrid
-        cellSize={1}
-        cellThickness={0.6}
-        cellColor="#0f2233"
-        sectionSize={5}
-        sectionThickness={1}
-        sectionColor={BRAND.STEEL}
-        fadeDistance={45}
-        fadeStrength={4}
-      />
-      <Sparkles count={120} scale={[40, 18, 30]} size={2} speed={0.2} opacity={0.35} color={BRAND.CYAN} />
-    </>
-  );
-}
-
-export function Scene() {
+export function Scene({ lugar, quieto }) {
   // Si el equipo no da abasto (MediaPipe también usa la GPU), bajamos la resolución.
-  const [dpr, setDpr] = useState(Math.min(window.devicePixelRatio || 1, 1.75));
+  const tope = Math.min(window.devicePixelRatio || 1, window.innerWidth < 700 ? 1.25 : 1.75);
+  const [dpr, setDpr] = useState(tope);
   return (
     <Canvas
+      frameloop={quieto ? 'never' : 'always'}
       dpr={dpr}
       gl={{ localClippingEnabled: true, antialias: false, powerPreference: 'high-performance' }}
-      camera={{ position: [0, 2, 24], fov: 45, near: 0.1, far: 200 }}
+      camera={{ position: [0, 2.4, 24], fov: 45, near: 0.1, far: 320 }}
     >
-      <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(0.75, d - 0.25))} onIncline={() => setDpr((d) => Math.min(Math.min(window.devicePixelRatio || 1, 1.75), d + 0.25))} />
+      <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(0.6, d - 0.25))} onIncline={() => setDpr((d) => Math.min(tope, d + 0.25))} flipflops={3} />
       <Controller />
-      <Stage />
-      <OrbitControls makeDefault enableDamping dampingFactor={0.06} enablePan={false} minDistance={12} maxDistance={64} target={[0, 0, 0]} />
-      <ResponsiveCamera />
+      <OrbitControls makeDefault enableDamping dampingFactor={0.06} enablePan={false} minDistance={10} maxDistance={64} minPolarAngle={0.9} maxPolarAngle={1.72} minAzimuthAngle={-1.1} maxAzimuthAngle={1.1} target={[0, 0, 0]} />
+      <Encuadre />
+      <Lugar id={lugar} />
       <RoomDome />
       <WorldEntities />
       <HandCursors />
+      <Puntero />
       <Effects />
       <PostFX />
     </Canvas>
   );
 }
+useGLTF.preload(MACHETE);

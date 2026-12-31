@@ -1,13 +1,15 @@
 {
   "name": "ope-ope-room",
   "private": true,
-  "version": "2.0.0",
-  "description": "Ope Ope no Mi ROOM: visualizador de gestos con las manos (WebGL + MediaPipe)",
+  "version": "3.0.0",
+  "description": "Ope Ope Room, edición jíbara: abre un ROOM con las manos y corta lo que sea del SGX Almacén",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite build --mode development && node server.js",
+    "vite": "vite",
     "build": "vite build",
-    "preview": "vite preview",
+    "build:uno": "vite build --mode uno",
+    "start": "node server.js",
     "test": "vitest run"
   },
   "dependencies": {
@@ -15,15 +17,18 @@
     "@react-three/drei": "9.122.0",
     "@react-three/fiber": "8.18.0",
     "@react-three/postprocessing": "2.19.1",
+    "@vitejs/plugin-react": "6.1.2",
+    "firebase": "12.0.0",
+    "lucide-react": "0.468.0",
     "postprocessing": "6.39.5",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "three": "0.170.0"
-  },
-  "devDependencies": {
-    "@vitejs/plugin-react": "6.1.2",
+    "three": "0.170.0",
     "vite": "8.3.5",
     "vite-plugin-singlefile": "2.3.4",
     "vitest": "5.0.5"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

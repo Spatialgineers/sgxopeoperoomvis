@@ -1,0 +1,6 @@
+{
+  "name": "Ope Ope Room",
+  "description": "Abre un ROOM con las manos y corta lo que sea del SGX Almacén: caretas, cemíes, casas criollas y frutas del diablo.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": []
+}

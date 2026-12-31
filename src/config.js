@@ -3,23 +3,28 @@
 // Todo lo que se ajusta "a ojo" vive aquí: colores, frutas y umbrales de gestos.
 // ==========================================
 
+// Paleta oficial SGX v2026.10 (sgx_design_system).
 export const BRAND = {
   NAVY: '#05080f',
   CYAN: '#00ddff',
   ROOM: '#7fe9ff',
-  MAGENTA: '#ff2d78',
-  YELLOW: '#fdcc0d', // Amarillo SGX: target lock
+  YELLOW: '#fdcc0d', // la acción: targets, tajo
+  ORANGE: '#b87000',
+  ALERT: '#ffbb00',
   STEEL: '#32527b',
-  HEART: '#ff1f4b',
+  HEART: '#ff1f4b', // solo el corazón de Mes: es del personaje, no de la interfaz
 };
 
-// Cada fruta se auto-centra y se escala a `size` (radio aproximado en unidades del mundo),
-// así el plano de corte de Amputate siempre pasa por el centro visual del modelo.
+// Cada modelo se auto-centra y se escala, así el corte siempre pasa por su centro visual.
+// Las tres frutas viajan con la app, optimizadas: 7.7 MB en vez de 25.
+const base = import.meta.env?.BASE_URL ?? './';
 export const FRUITS = [
-  { id: 'gomu', name: 'Gomu Gomu', jp: 'ゴムゴムの実', url: 'https://static.wixstatic.com/3d/fe81a7_671d80a702e24ca28b2b3b3fe936de2f.glb', color: '#9d4dff', size: 1.7, home: [-6, 0, 0] },
-  { id: 'ope', name: 'Ope Ope', jp: 'オペオペの実', url: 'https://static.wixstatic.com/3d/fe81a7_25ae6c9870b849de9299c8752be38376.glb', color: '#ff2d78', size: 2.1, home: [0, 0.4, 0] },
-  { id: 'mera', name: 'Mera Mera', jp: 'メラメラの実', url: 'https://static.wixstatic.com/3d/fe81a7_b0f4340e6ae6485fa974813fa445c6e6.glb', color: '#ff6a00', size: 1.8, home: [6, 0, 0] },
+  { id: 'op-gomu', name: 'Gomu Gomu no Mi', grupo: 'Frutas del diablo', url: `${base}modelos/gomu.glb`, foto: `${base}mini/op-gomu.webp`, color: '#a05cff', size: 1.9 },
+  { id: 'op-ope', name: 'Ope Ope no Mi', grupo: 'Frutas del diablo', url: `${base}modelos/ope.glb`, foto: `${base}mini/op-ope.webp`, color: '#ff2d78', size: 1.9, escala: 1.1 },
+  { id: 'op-mera', name: 'Mera Mera no Mi', grupo: 'Frutas del diablo', url: `${base}modelos/mera.glb`, foto: `${base}mini/op-mera.webp`, color: '#ff6a00', size: 1.9 },
 ];
+
+export const MACHETE = 'https://almacen.spatialgineers.com/pieza/machete.glb'; // la Kikoku de un Law jíbaro
 
 export const MEDIAPIPE = {
   // __MEDIAPIPE_VERSION__ lo inyecta vite.config.js desde node_modules.
@@ -52,4 +57,6 @@ export const ROOM = {
   padding: 3,
 };
 
-export const MAX_CUTS_PER_PIECE = 3; // 3 planos ⇒ hasta 8 pedazos por fruta
+export const MAX_CUTS_PER_PIECE = 3; // 3 planos ⇒ hasta 8 pedazos por pieza
+export const MAX_MESA = 6; // piezas a la vez en la mesa
+export const MAX_PEDAZOS = 56; // de ahí en adelante, a restaurar

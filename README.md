@@ -1,68 +1,64 @@
-# Ope Ope ROOM
+# Ope Ope Room, edición jíbara
 
-Visualizador web de la **Ope Ope no Mi** (One Piece): abre tu ROOM y usa Amputate, Mes, Shambles y Takt con las manos frente a la webcam. Corre 100% en el navegador (React Three Fiber + MediaPipe Hand Landmarker). El video nunca sale del dispositivo.
-
-## Gestos
-
-| Mano | Gesto | Poder |
-|---|---|---|
-| Izquierda | Palma abierta **hacia abajo**, sostener (~0.5 s) | **ROOM**: abre el dominio. Todo lo demás requiere ROOM |
-| Izquierda | Pinza pulgar + índice | **Amputate**: corta los targets; el corte sigue la dirección de tus dedos en pantalla (dedos hacia la cámara: el plano de la palma). Hasta 3 cortes por pieza |
-| Izquierda | Pinza pulgar + meñique | **Mes**: saca el corazón de la fruta (un corazón por fruta, aunque esté cortada). Repetir lo devuelve |
-| Izquierda | Dos dedos ✌️ | **Shambles**: rota las posiciones de los targets; con un solo target, lo trae a tu mano derecha |
-| Izquierda | Puño sostenido (~1.2 s) | Cierra el ROOM |
-| Derecha | Apuntar + pinza pulgar + meñique | Fija/suelta target. En el vacío: suelta todos |
-| Derecha | Apuntar + pinza pulgar + índice | **Takt**: telequinesis; suelta en movimiento para lanzar |
-
-Teclado: `R` restaurar · `G` guía de poderes · `M` sonido. El mouse orbita la cámara.
-
-## Desarrollo
+Abre un **Room** con las manos y corta lo que sea: caretas, cemíes, casas criollas, un toro, un pilón y las frutas del diablo. Un proyecto de fans de Spatialgineers, inspirado en la Ope Ope no Mi de *One Piece* y armado con las piezas del **SGX Almacén**.
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173 (la cámara requiere localhost o HTTPS)
-npm test         # pruebas del motor de gestos y de los poderes
-npm run build    # genera dist/index.html: UN solo archivo autocontenido
+npm run dev      # compila y abre en http://localhost:3000 (lo mismo que corre AI Studio)
+npm run vite     # para desarrollar, con recarga al guardar
+npm test
 ```
 
-`dist/index.html` es lo que se publica (GitHub Pages, Wix, cualquier hosting estático). Sigue cargando de internet el wasm de MediaPipe (jsDelivr), el modelo de manos (Google), los modelos GLB de las frutas (Wix) y las fuentes (Google Fonts).
+## Cómo se juega
 
-### Modo debug (sin cámara)
+| Poder | Con las manos | Con ratón o dedo | Tecla |
+|---|---|---|---|
+| **Room** | Izquierda, palma hacia abajo, y aguanta | Botón Room | espacio |
+| **Amputate** | Izquierda, pulgar con índice. El corte sigue tus dedos | Arrastra en lo vacío por encima de las piezas: corta todo lo que cruza | `C` |
+| **Mes** | Izquierda, pulgar con meñique | Botón | `E` |
+| **Shambles** | Izquierda, dos dedos | Botón | `S` |
+| **Target** | Derecha, apunta, y pulgar con meñique | Toca la pieza | |
+| **Takt** | Derecha, apunta, y pulgar con índice | Arrastra la pieza | |
+| Cerrar | Izquierda, puño, y aguanta | Botón Room | espacio |
 
-Abre `?debug` (por ejemplo `http://localhost:5173/?debug`) y entra sin cámara. En la consola, `__ope` inyecta manos sintéticas:
+`R` restaura, `M` calla, `1` a `4` abren los paneles. Con los botones, si no hay targets fijados, el poder va a toda la mesa.
 
-```js
-__ope.pose([{ hand: 'left', pose: 'open', orient: 'down' }])        // abre ROOM
-__ope.pose([__ope.aimAt({ hand: 'right', pose: 'pinch-pinky' }, __ope.world.entities[1].id)]) // fija target
-__ope.pose([{ hand: 'left', pose: 'pinch-index', orient: 'side' }]) // corte vertical
-__ope.release()
+## La mesa y el Almacén
+
+En **Almacén** se busca entre todo lo del estudio en 3D (y las imágenes, que se vuelven placas) y lo que se toca cae en la mesa, hasta seis. La lista es en vivo: una pieza que se publique hoy en el Almacén sale aquí sin tocar esta app. También se puede traer un `.glb` o una imagen propia; esa no se sube a ningún sitio.
+
+`almacen/copia.json` es el respaldo si las fuentes están caídas (`node herramientas/copia_almacen.mjs` lo pone al día).
+
+### El estante One Piece
+
+Va aparte del Almacén, que es de Puerto Rico. Vive en Bunny, en `Apps/sgxopeope/estante/`, y lo lee la app sola cada diez minutos.
+
+```bash
+# mis-assets/Personajes/luffy.glb, mis-assets/Wanted/zoro.png …  la carpeta es el grupo
+node herramientas/fotos.mjs mis-assets                 # le saca la foto a cada .glb (pide Playwright)
+node herramientas/sube_estante.mjs mis-assets --prueba # dice qué subiría, sin llave y sin tocar nada
+BUNNY_API_KEY=… node herramientas/sube_estante.mjs mis-assets
 ```
 
-Poses: `open`, `fist`, `victory`, `pinch-index`, `pinch-pinky`, `relaxed`. Orientaciones: `facing`, `down`, `down-side`, `up`, `side`.
+Solo `.glb`, `.png`, `.jpg` y `.webp`, hasta 30 MB cada uno. Un `.fbx` se convierte antes.
 
-## Ajustes
+## SGX Pass
 
-Todo lo que se calibra a ojo está en [`src/config.js`](src/config.js):
+`src/pase/` usa el conector oficial (`pase-sgx.mjs`, skill `sgx-pass-otra-app`) y el sello que sirve el Summit. Son seis misiones, 220 XP en total, en `misiones.js`. Se juega igual sin cuenta, y lo ganado espera hasta que la persona entre. Lo que falta para que pague está en `CLAUDE.md`.
 
-- `FRUITS`: modelos GLB, color, tamaño y posición. Los modelos se centran y escalan solos, así que el corte siempre pasa por el centro.
-- `GESTURE`: umbrales de pinza (con histéresis), dedos extendidos/cerrados, "palma abajo" y anti-rebote. Son relativos al tamaño de la mano.
-- `TIMING`: cuánto sostener para abrir y cerrar el ROOM.
+## Cómo está hecho
 
-## Estructura
+| Dónde | Qué |
+|---|---|
+| `src/core/gestures.js` | Clasifica las manos (MediaPipe). Puro |
+| `src/core/world.js` | La mesa, los poderes y la física. Puro |
+| `src/scene/` | La escena: `Lugar` (campo, barrio, costa), `Entities` (piezas y cortes), `Puntero` (ratón y dedo), `Effects` (el machete) |
+| `src/consola.css` | El aparato SGX, copiado tal cual de `sgxtype`. No se edita aquí; lo propio va en `estilo.css` |
+| `almacen/` | El catálogo en vivo, para el servidor y la página |
+| `server.js` | El servidor, sin dependencias |
 
-```
-src/
-  config.js            colores, frutas y umbrales
-  core/gestures.js     clasificación de poses (puro, testeado)
-  core/world.js        estado del mundo + poderes + física (puro, testeado)
-  core/handTracker.js  cámara + MediaPipe, errores de permisos
-  core/audio.js        efectos de sonido sintetizados (WebAudio)
-  scene/               escena 3D: Controller (manos → poderes), RoomDome, Entities, Effects
-  ui/                  inicio, HUD, vista de cámara, guía, tutorial, textos estilo anime
-  debug/               manos sintéticas y ganchos de ?debug
-tests/                 vitest
-```
+Los umbrales de los gestos están en `src/config.js`. `?debug` deja probar con manos de mentira desde la consola (`__ope`) y `?prueba` deja el 3D quieto para medir tamaños de ventana con `barrido.mjs` del skill `sgx-estilo-device`.
 
 ---
 
-Proyecto de fans inspirado en *One Piece* © Eiichiro Oda / Shueisha / Toei Animation. Un experimento de Spatialgineers.
+*One Piece* © Eiichiro Oda / Shueisha, Toei Animation. Modelos y marca: Spatialgineers LLC.

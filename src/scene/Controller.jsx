@@ -9,6 +9,8 @@ import {
   openRoom, collapseRoom, toggleTarget, amputate, mes, shambles,
   tactGrab, tactMove, tactRelease, stepWorld, drainEvents,
 } from '../core/world.js';
+import { puntero } from './Puntero.jsx';
+import { visor } from './visor.js';
 import { TIMING } from '../config.js';
 import { tracker } from '../core/handTracker.js';
 import { hud, bus, pushLog } from '../core/store.js';
@@ -33,8 +35,8 @@ function makeHandState(hand) {
 
 /** Estado compartido con los cursores 3D y la vista de cámara. */
 export const hands = { left: makeHandState('left'), right: makeHandState('right') };
-export const sceneRefs = { camera: null, gl: null };
-export const CURSOR = { gain: CURSOR_GAIN };
+export const sceneRefs = { camera: null, gl: null, scene: null };
+export const CURSOR = { gain: CURSOR_GAIN, visor };
 
 const raycaster = new THREE.Raycaster();
 const plane = new THREE.Plane();
@@ -71,7 +73,7 @@ function assignHands(result) {
   return out;
 }
 
-function pickNearest(ndc, camera, aspect) {
+export function pickNearest(ndc, camera, aspect, holgura = 0.08) {
   const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   let best = null, bestScore = Infinity;
   for (const e of world.entities) {
@@ -79,7 +81,7 @@ function pickNearest(ndc, camera, aspect) {
     if (tmpV.z > 1) continue;
     const d = Math.hypot((tmpV.x - ndc.x) * aspect, tmpV.y - ndc.y);
     const r = e.size / (camera.position.distanceTo(e.pos) * tanHalf);
-    if (d < r * 1.15 + 0.08 && d - r < bestScore) {
+    if (d < r * 1.05 + holgura && d - r < bestScore) {
       bestScore = d - r;
       best = e.id;
     }
@@ -101,6 +103,7 @@ export function Controller() {
     const { camera, controls, size } = state;
     sceneRefs.camera = camera;
     sceneRefs.gl = state.gl;
+    sceneRefs.scene = state.scene;
     const aspect = size.width / size.height;
     const L = hands.left, R = hands.right;
 
@@ -119,7 +122,8 @@ export function Controller() {
           const x = THREE.MathUtils.clamp((0.5 - a.x) * 2 * CURSOR_GAIN, -1.05, 1.05);
           const y = THREE.MathUtils.clamp((0.5 - a.y) * 2 * CURSOR_GAIN, -1.05, 1.05);
           if (!h.present) { h.fx.reset(); h.fy.reset(); }
-          h.ndc.set(h.fx.filter(x, t), h.fy.filter(y, t));
+          // la mano recorre la parte libre de la pantalla, no la que tapa el panel
+          h.ndc.set(visor.x + h.fx.filter(x, t) * visor.w, visor.y + h.fy.filter(y, t) * visor.h);
           h.present = true;
         } else {
           change = h.gesture.miss(now);
@@ -139,8 +143,8 @@ export function Controller() {
     }
 
     // ---- 3. Hover / Takt (mano derecha) ----
-    world.hoverId = world.tact?.id ?? (R.present ? pickNearest(R.ndc, camera, aspect) : null);
-    if (world.tact) tactMove(world, R.pos, dt);
+    world.hoverId = world.tact?.id ?? (R.present ? pickNearest(R.ndc, camera, aspect) : puntero.sobre);
+    if (world.tact) tactMove(world, world.tact.via === 'puntero' ? puntero.pos : R.pos, dt);
 
     // ---- 4. Cargas sostenidas (mano izquierda) ----
     updateCharge(L, now);
@@ -158,6 +162,8 @@ export function Controller() {
         roomActive: world.room.active,
         targets: world.targets.length,
         tact: !!world.tact,
+        piezas: world.entities.length,
+        version: world.version,
         left: L.present ? L.gesture.pose : 'none',
         right: R.present ? R.gesture.pose : 'none',
         leftPalmDown: !!(L.present && L.gesture.measure?.palmDown),
@@ -172,7 +178,7 @@ function onPoseChange(h, { entered, exited }, camera) {
   bus.emit({ type: 'pose', hand: h.hand, entered, exited });
 
   if (h.hand === 'right') {
-    if (exited === 'pinch-index' && world.tact) tactRelease(world);
+    if (exited === 'pinch-index' && world.tact?.via === 'mano') tactRelease(world);
     if (entered === 'pinch-index' && world.hoverId) report(tactGrab(world, world.hoverId, h.pos));
     if (entered === 'pinch-pinky') report(toggleTarget(world, world.hoverId));
     return;

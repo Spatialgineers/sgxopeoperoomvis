@@ -31,7 +31,7 @@ const fragment = /* glsl */ `
 
   void main() {
     vec3 V = normalize(cameraPosition - vPosW);
-    float rim = pow(1.0 - abs(dot(V, normalize(vNormalW))), 2.6);
+    float rim = pow(max(0.0, 1.0 - abs(dot(V, normalize(vNormalW)))), 2.6); // max: un negativo daría NaN y el Bloom lo riega
 
     vec3 p = normalize(vLocal);
     float lat = asin(clamp(p.y, -1.0, 1.0));

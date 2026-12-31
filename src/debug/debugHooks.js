@@ -19,6 +19,8 @@ export function installDebugHooks() {
 
   const api = {
     world, hands, hud, tracker, bus,
+    camara: () => sceneRefs.camera,
+    escena: () => sceneRefs.scene,
     events, // historial de eventos del mundo (para pruebas)
     renderInfo: () => ({ ...sceneRefs.gl?.info.render }),
     poses: SYNTHETIC_POSES,
@@ -42,8 +44,8 @@ export function installDebugHooks() {
       const cam = sceneRefs.camera;
       if (!e || !cam) return null;
       const p = e.pos.clone().project(cam);
-      const g = CURSOR.gain; // inverso del mapeo del Controller
-      return [0.5 + p.x / (2 * g), 0.5 - p.y / (2 * g)];
+      const g = CURSOR.gain, v = CURSOR.visor; // inverso del mapeo del Controller
+      return [0.5 + (p.x - v.x) / v.w / (2 * g), 0.5 - (p.y - v.y) / v.h / (2 * g)];
     },
     /** Devuelve `spec` con `at` ajustado para que el cursor de esa mano caiga sobre la entidad `id`. */
     aimAt(spec, id) {

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {
   createWorld, openRoom, collapseRoom, toggleTarget, amputate, mes, shambles,
   tactGrab, tactMove, tactRelease, resetWorld, stepWorld, drainEvents, insideRoom, byId,
+  addPiece, removePiece, setMesa, slash,
 } from '../src/core/world.js';
 
 let w;
@@ -66,7 +67,7 @@ describe('AMPUTATE', () => {
     const normals = [v(0, 1, 0), v(1, 0, 0), v(0, 0, 1), v(1, 1, 0)];
     const results = normals.map((n) => amputate(w, n).ok);
     expect(results).toEqual([true, true, true, false]);
-    expect(w.entities.filter((e) => e.fruit.id === 'gomu')).toHaveLength(8);
+    expect(w.entities.filter((e) => e.fruit.id === 'op-gomu')).toHaveLength(8);
   });
 });
 
@@ -164,5 +165,60 @@ describe('reset', () => {
     expect(w.entities).toHaveLength(3);
     expect(w.entities.every((e) => e.kind === 'fruit' && !e.planes.length && !e.heartless)).toBe(true);
     expect(w.room.active).toBe(false);
+  });
+});
+
+describe('la mesa', () => {
+  const def = (id) => ({ id, name: id, color: '#fff', size: 1 });
+  it('serves any piece, spreads the table and drops the oldest past six', () => {
+    for (let i = 0; i < 5; i++) addPiece(w, def('a-' + i));
+    expect(w.defs).toHaveLength(6);
+    expect(w.entities.some((e) => e.fruit.id === 'op-gomu')).toBe(false);
+    for (let i = 0; i < 240; i++) stepWorld(w, 1 / 60);
+    const xs = fruits().map((e) => e.pos.x).sort((a, b) => a - b);
+    expect(xs[5] - xs[0]).toBeGreaterThan(12);
+    expect(Math.min(...xs.slice(1).map((x, i) => x - xs[i]))).toBeGreaterThan(2);
+  });
+  it('reset brings back what is on the table now, not the original', () => {
+    setMesa(w, [def('a-coqui'), def('a-pava')]);
+    openRoom(w); toggleTarget(w, fruits()[0].id); amputate(w, v(1, 0, 0));
+    resetWorld(w);
+    expect(fruits().map((e) => e.fruit.id)).toEqual(['a-coqui', 'a-pava']);
+  });
+  it('removing a piece takes its halves and its heart', () => {
+    openRoom(w); const f = fruits()[1]; toggleTarget(w, f.id); amputate(w, v(1, 0, 0)); mes(w);
+    removePiece(w, f.lineage);
+    expect(w.entities).toHaveLength(2);
+    expect(w.targets).toEqual([]);
+  });
+});
+
+describe('tajo libre', () => {
+  const vista = new THREE.Vector3(0, 0, -1);
+  it('cuts only what the stroke crosses, along the stroke', () => {
+    openRoom(w);
+    const [izq] = fruits();
+    const c = izq.pos.clone();
+    expect(slash(w, c.clone().add(v(0, 3, 0)), c.clone().add(v(0, -3, 0)), vista).ok).toBe(true);
+    expect(w.entities).toHaveLength(4);
+    expect(Math.abs(w.entities.find((e) => e.id === izq.id).planes[0].normal.y)).toBeLessThan(0.01);
+  });
+  it('one long stroke cuts everything in its way', () => {
+    openRoom(w);
+    expect(slash(w, v(-9, 0.2, 0), v(9, 0.2, 0), vista).ok).toBe(true);
+    expect(w.entities).toHaveLength(6);
+  });
+  it('an off-centre stroke gives an off-centre cut: both planes share the stroke line', () => {
+    openRoom(w);
+    const e = fruits()[1]; e.rot.identity();
+    slash(w, e.pos.clone().add(v(-3, 0.7, 0)), e.pos.clone().add(v(3, 0.7, 0)), vista);
+    const halves = fruits().filter((x) => x.lineage === e.lineage);
+    for (const h of halves) expect(Math.abs(h.planes[0].distanceToPoint(v(0, 0.7, 0)))).toBeLessThan(1e-6);
+  });
+  it('misses in the air and needs a ROOM', () => {
+    expect(slash(w, v(-9, 0, 0), v(9, 0, 0), vista).ok).toBe(false);
+    openRoom(w);
+    expect(slash(w, v(-9, 7, 0), v(9, 7, 0), vista).ok).toBe(false);
+    expect(w.entities).toHaveLength(3);
   });
 });

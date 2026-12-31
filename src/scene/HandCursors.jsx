@@ -1,12 +1,13 @@
 // ==========================================
 // CURSORES HOLOGRÁFICOS DE LAS MANOS
-// Izquierda (cian) = poderes · Derecha (magenta) = target y Takt
+// Izquierda (cian) = poderes · Derecha (amarillo) = target y Takt
 // ==========================================
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { BRAND } from '../config.js';
 import { hands } from './Controller.jsx';
+import { puntero } from './Puntero.jsx';
 import { world } from '../core/instance.js';
 import { byId } from '../core/world.js';
 
@@ -68,20 +69,21 @@ function Cursor({ side, color }) {
 function Tether() {
   const line = useMemo(() => {
     const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(6), 3));
-    const mat = new THREE.LineDashedMaterial({ color: BRAND.MAGENTA, dashSize: 0.25, gapSize: 0.15, transparent: true, opacity: 0.7, toneMapped: false, depthTest: false });
+    const mat = new THREE.LineDashedMaterial({ color: BRAND.YELLOW, dashSize: 0.25, gapSize: 0.15, transparent: true, opacity: 0.7, toneMapped: false, depthTest: false });
     return new THREE.Line(geo, mat);
   }, []);
 
   useFrame(() => {
     const target = world.hoverId && byId(world, world.hoverId);
-    line.visible = !!(hands.right.present && target);
+    const via = world.tact?.via === 'puntero' ? puntero.pos : hands.right.present ? hands.right.pos : null;
+    line.visible = !!(via && target);
     if (!line.visible) return;
     const p = line.geometry.attributes.position;
-    p.setXYZ(0, hands.right.pos.x, hands.right.pos.y, hands.right.pos.z);
+    p.setXYZ(0, via.x, via.y, via.z);
     p.setXYZ(1, target.pos.x, target.pos.y, target.pos.z);
     p.needsUpdate = true;
     line.computeLineDistances();
-    line.material.color.set(world.tact ? BRAND.ROOM : BRAND.MAGENTA);
+    line.material.color.set(world.tact ? BRAND.ROOM : BRAND.YELLOW);
   });
 
   return <primitive object={line} renderOrder={19} />;
@@ -91,7 +93,7 @@ export function HandCursors() {
   return (
     <>
       <Cursor side="left" color={BRAND.CYAN} />
-      <Cursor side="right" color={BRAND.MAGENTA} />
+      <Cursor side="right" color={BRAND.YELLOW} />
       <Tether />
     </>
   );

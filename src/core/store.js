@@ -30,6 +30,8 @@ export const hud = createStore({
   roomActive: false,
   targets: 0,
   tact: false,
+  piezas: 3,
+  version: 0,
   log: 'Sistema listo',
   logId: 0,
   left: 'none',

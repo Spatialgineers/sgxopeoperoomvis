@@ -4,25 +4,60 @@
 import { Component, Suspense, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { Billboard, useGLTF } from '@react-three/drei';
-import { BRAND, FRUITS } from '../config.js';
+import { Billboard, useGLTF, useTexture } from '@react-three/drei';
+import { clone as clonaEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { BRAND } from '../config.js';
 import { world } from '../core/instance.js';
 
-FRUITS.forEach((f) => useGLTF.preload(f.url));
 
 // ---------- Plantillas normalizadas: centradas en el origen, radio 1 ----------
 const templateCache = new WeakMap();
 function normalizeTemplate(scene) {
   if (templateCache.has(scene)) return templateCache.get(scene);
-  const root = scene.clone(true);
+  const root = clonaEsqueleto(scene); // los animales y la gente traen esqueleto
   root.updateMatrixWorld(true);
-  const sphere = new THREE.Box3().setFromObject(root).getBoundingSphere(new THREE.Sphere());
+  const caja = new THREE.Box3().setFromObject(root), c = caja.getCenter(new THREE.Vector3());
+  // Radio de verdad, no el de la caja: lo alto y flaco también llena su espacio.
+  const [x, y, z] = caja.getSize(new THREE.Vector3()).toArray().sort((p, q) => q - p);
+  const radio = Math.max(x * 0.56, Math.hypot(x, y) * 0.5, z * 0.5) || 1;
   const wrapper = new THREE.Group();
-  root.position.sub(sphere.center);
+  root.position.sub(c);
   wrapper.add(root);
-  wrapper.scale.setScalar(1 / (sphere.radius || 1));
+  wrapper.scale.setScalar(1 / radio);
   templateCache.set(scene, wrapper);
   return wrapper;
+}
+
+// Una imagen (un «se busca», una lámina) también se corta: es una placa con grosor.
+const placas = new WeakMap();
+function placaDe(tex) {
+  if (placas.has(tex)) return placas.get(tex);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  const w = tex.image?.naturalWidth || tex.image?.width || 1, h = tex.image?.naturalHeight || tex.image?.height || 1, d = Math.hypot(w, h) / 2;
+  const cara = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, transparent: false });
+  const canto = new THREE.MeshStandardMaterial({ color: '#8a5a2b', roughness: 0.8 });
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(w / d, h / d, 0.09), [canto, canto, canto, canto, cara, cara]));
+  placas.set(tex, g);
+  return g;
+}
+
+/** El filo del corte: todo material, hueco o macizo, se enciende justo donde pasó la hoja. */
+function enciendeFilo(m, color) {
+  const filo = { value: new THREE.Color(color).multiplyScalar(2.2) };
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uFilo = filo;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uFilo;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        float filo = 1e3;
+        #if NUM_CLIPPING_PLANES > 0
+          for ( int i = 0; i < NUM_CLIPPING_PLANES; i ++ ) filo = min( filo, clippingPlanes[ i ].w - dot( vClipPosition, clippingPlanes[ i ].xyz ) );
+        #endif`)
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb += uFilo * smoothstep( 0.09, 0.0, filo );');
+  };
+  m.customProgramCacheKey = () => 'filo';
 }
 
 let fallbackTemplate = null;
@@ -54,42 +89,59 @@ function proceduralFruit() {
   return g;
 }
 
-// ---------- Fruta (exterior + interior brillante para la cara del corte) ----------
+// ---------- Pieza (exterior + interior brillante para la cara del corte) ----------
+const lista = (m) => [].concat(m);
+const hueca = (m) => m.userData.doble || m.alphaTest > 0 || m.transparent; // hojas, telas y techos: no tienen "adentro"
+
 function FruitBody({ template, entity, planes }) {
   const { color, heartless, size } = entity;
+  const cortada = planes.length > 0;
 
   const outer = useMemo(() => {
-    const s = template.clone(true);
+    const s = clonaEsqueleto(template);
     s.traverse((c) => {
       if (!c.isMesh) return;
-      // Material propio por pedazo: los cortes de una fruta no afectan a las demás.
-      c.material = Array.isArray(c.material) ? c.material.map((m) => m.clone()) : c.material.clone();
-      // Solo caras frontales: por el corte se tiene que ver la cara interna brillante, no el reverso.
-      for (const m of [].concat(c.material)) m.side = THREE.FrontSide;
+      // Material propio por pedazo: los cortes de una pieza no afectan a las demás.
+      const M = lista(c.material).map((m) => { const k = m.clone(); k.userData.doble = m.side === THREE.DoubleSide; enciendeFilo(k, color); return k; });
+      c.material = Array.isArray(c.material) ? M : M[0];
       if (c.userData.tint) c.material.color.set(color);
       c.userData.baseMaterial = c.material;
+      if (c.isSkinnedMesh) c.frustumCulled = false;
     });
     return s;
   }, [template, color]);
 
   // Cara interna (BackSide) emisiva: a través del corte se ve como una sección sólida que brilla.
   const inner = useMemo(() => {
-    const s = template.clone(true);
+    const s = clonaEsqueleto(template);
     const mat = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, toneMapped: false });
-    s.traverse((c) => { if (c.isMesh) c.material = mat; });
+    s.traverse((c) => {
+      if (!c.isMesh) return;
+      if (lista(c.material).every((m) => m.side === THREE.DoubleSide || m.alphaTest > 0 || m.transparent)) c.visible = false;
+      c.material = mat;
+      if (c.isSkinnedMesh) c.frustumCulled = false;
+    });
     return s;
   }, [template, color]);
 
-  const ghost = useMemo(() => new THREE.MeshBasicMaterial({
-    color, wireframe: true, transparent: true, opacity: 0.22, toneMapped: false, depthWrite: false,
-  }), [color]);
+  // Sin corazón: malla de alambre si es sencilla; holograma si es tan densa que el alambre la tapa.
+  const ghost = useMemo(() => {
+    let tri = 0;
+    template.traverse((c) => { if (c.isMesh) tri += (c.geometry.index?.count ?? c.geometry.attributes.position.count) / 3; });
+    const malla = tri < 5000;
+    return new THREE.MeshBasicMaterial({
+      color, wireframe: malla, transparent: true, opacity: malla ? 0.2 : 0.17, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, depthWrite: false,
+    });
+  }, [template, color]);
 
   useLayoutEffect(() => {
     outer.traverse((c) => {
       if (!c.isMesh) return;
       c.material = heartless ? ghost : c.userData.baseMaterial;
-      for (const m of [].concat(c.material)) {
+      for (const m of lista(c.material)) {
         m.clippingPlanes = planes;
+        // Cortada, solo caras de afuera: por el tajo se tiene que ver lo de adentro, no el reverso.
+        if (m !== ghost) m.side = hueca(m) ? THREE.DoubleSide : THREE.FrontSide;
         m.needsUpdate = true;
       }
     });
@@ -103,7 +155,7 @@ function FruitBody({ template, entity, planes }) {
   return (
     <group scale={size}>
       <primitive object={outer} />
-      <primitive object={inner} visible={!heartless} />
+      {cortada && !heartless && <primitive object={inner} />}
     </group>
   );
 }
@@ -111,6 +163,11 @@ function FruitBody({ template, entity, planes }) {
 function GlbFruit(props) {
   const { scene } = useGLTF(props.entity.fruit.url);
   return <FruitBody {...props} template={normalizeTemplate(scene)} />;
+}
+
+function PlacaFruit(props) {
+  const tex = useTexture(props.entity.fruit.url);
+  return <FruitBody {...props} template={placaDe(tex)} />;
 }
 
 // Holograma mientras descarga el GLB.
@@ -174,7 +231,7 @@ function HeartCube({ entity }) {
 }
 
 // ---------- Retícula de target (amarillo SGX) ----------
-const bracket = new THREE.RingGeometry(1.0, 1.08, 24, 1, -Math.PI / 8, Math.PI / 4);
+const bracket = new THREE.RingGeometry(1.0, 1.045, 16, 1, -Math.PI / 13, Math.PI / 6.5);
 
 function Reticle({ entity }) {
   const ref = useRef();
@@ -184,7 +241,7 @@ function Reticle({ entity }) {
     const hovered = world.hoverId === entity.id;
     ref.current.visible = targeted;
     hover.current.visible = hovered && !targeted;
-    const r = entity.size * 1.35;
+    const r = entity.size * (entity.planes.length ? 0.72 : 1.2);
     if (targeted) {
       ref.current.rotation.z = world.time * 1.2;
       ref.current.scale.setScalar(r * (1 + Math.sin(world.time * 6) * 0.04));
@@ -202,7 +259,7 @@ function Reticle({ entity }) {
       </group>
       <mesh ref={hover} visible={false}>
         <ringGeometry args={[0.98, 1.0, 64]} />
-        <meshBasicMaterial color={BRAND.MAGENTA} toneMapped={false} transparent opacity={0.6} depthTest={false} />
+        <meshBasicMaterial color={BRAND.CYAN} toneMapped={false} transparent opacity={0.6} depthTest={false} />
       </mesh>
     </Billboard>
   );
@@ -233,7 +290,7 @@ function Entity({ entity }) {
         ) : (
           <FruitBoundary fallback={fallback}>
             <Suspense fallback={<LoadingFruit entity={entity} />}>
-              <GlbFruit entity={entity} planes={worldPlanes} />
+              {entity.fruit.tipo === 'imagen' ? <PlacaFruit entity={entity} planes={worldPlanes} /> : <GlbFruit entity={entity} planes={worldPlanes} />}
             </Suspense>
           </FruitBoundary>
         )}

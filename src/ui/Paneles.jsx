@@ -1,0 +1,144 @@
+// Los cuatro paneles del aparato: Mesa, Almacén, Poderes y Lugar.
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { Box, Dices, Search, Trash2, Upload } from 'lucide-react';
+import { useHud, pushLog } from '../core/store.js';
+import { world } from '../core/instance.js';
+import { addPiece, removePiece, setMesa } from '../core/world.js';
+import { GRUPO_OP, aDef, buscaPiezas, cargaCatalogo, defDe, useCatalogo } from '../almacen/catalogo.js';
+import { MESAS } from '../almacen/mesas.js';
+import { LUGARES } from '../scene/lugares.js';
+import { POWERS } from './powers.js';
+import { MAX_MESA } from '../config.js';
+
+const di = (r) => { if (r?.log) pushLog(r.log); };
+const Cab = ({ children }) => <h2 className="cab"><i />{children}</h2>;
+
+function Foto({ src, alt = '' }) {
+  const [mal, setMal] = useState('');
+  return src && mal !== src
+    ? <img src={src} alt={alt} loading="lazy" decoding="async" onError={() => setMal(src)} />
+    : <span className="sinfoto" aria-hidden="true"><Box className="ico" /></span>;
+}
+
+export function PanelMesa() {
+  useHud((s) => s.version); // cambia ⇒ se vuelve a leer la mesa
+  const cat = useCatalogo();
+  const [puesta, setPuesta] = useState('jibara');
+  const raiz = [...new Map(world.entities.filter((e) => e.kind === 'fruit').map((e) => [e.lineage, e])).values()];
+  const sirve = (m) => { setPuesta(m.id); di(setMesa(world, m.piezas.map(([id, n]) => defDe(id, n)).filter(Boolean))); };
+  const azar = () => {
+    const L = cat.piezas.filter((p) => p.tipo === 'modelo' && !/grandes|Taller/.test(p.grupo));
+    const S = Array.from({ length: 5 }, () => L[Math.floor(Math.random() * L.length)]).filter(Boolean);
+    setPuesta('azar');
+    di(setMesa(world, [...new Set(S)].map(aDef)));
+  };
+  return (
+    <div className="panel">
+      <div className="grupo">
+        <Cab>En la mesa <span className="dato">{raiz.length}/{MAX_MESA}</span></Cab>
+        <ul className="servidas">
+          {raiz.map((e) => (
+            <li key={e.lineage} className="cut">
+              <Foto src={e.fruit.foto || cat.piezas.find((p) => p.id === e.fruit.id)?.foto} />
+              <span>{e.fruit.name}</span>
+              <button className="icono" aria-label={`Quitar ${e.fruit.name}`} onClick={() => di(removePiece(world, e.lineage))}><Trash2 className="ico" /></button>
+            </li>
+          ))}
+          {!raiz.length && <li className="vacia">La mesa está vacía. Escoge una abajo o ve al Almacén.</li>}
+        </ul>
+      </div>
+      <div className="grupo">
+        <Cab>Mesas servidas</Cab>
+        <div className="mesas">
+          {MESAS.map((m) => (
+            <button key={m.id} className="op cut" aria-pressed={puesta === m.id} onClick={() => sirve(m)}><b>{m.nombre}</b><small>{m.nota}</small></button>
+          ))}
+          <button className="op cut" aria-pressed={puesta === 'azar'} disabled={!cat.piezas.length} onClick={azar}><b><Dices className="ico" /> A lo loco</b><small>Cinco al azar del Almacén</small></button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const TOPE = 48;
+export function PanelAlmacen() {
+  const cat = useCatalogo();
+  const [q, setQ] = useState('');
+  const [grupo, setGrupo] = useState('');
+  const [tope, setTope] = useState(TOPE);
+  const texto = useDeferredValue(q);
+  useEffect(() => { cargaCatalogo(); }, []);
+  useEffect(() => setTope(TOPE), [texto, grupo]);
+  const grupos = useMemo(() => [...new Set(cat.piezas.map((p) => p.grupo))], [cat.piezas]);
+  const { total, piezas } = useMemo(() => buscaPiezas(texto, { grupo, tope }), [texto, grupo, tope, cat.piezas]);
+  const sube = (F) => {
+    for (const f of F) {
+      const modelo = /\.glb$/i.test(f.name), imagen = /^image\//.test(f.type);
+      if (!modelo && !imagen) { pushLog(`${f.name}: solo .glb o imágenes`); continue; }
+      di(addPiece(world, { id: 'mio', name: f.name.replace(/\.\w+$/, '').replace(/[-_]+/g, ' ').slice(0, 60), url: URL.createObjectURL(f), tipo: modelo ? 'modelo' : 'imagen', color: '#fdcc0d', size: 1.6 }));
+    }
+  };
+  return (
+    <div className="panel" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); sube(e.dataTransfer.files); }}>
+      <div className="grupo">
+        <Cab>Busca y corta</Cab>
+        <label className="busca"><span className="sr">Buscar en el Almacén</span><Search className="ico" /><input className="campo cut" type="search" placeholder="machete, coquí, casa…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+        <div className="pareja">
+          <button className="op cut" aria-pressed={grupo === GRUPO_OP} onClick={() => setGrupo((g) => (g === GRUPO_OP ? '' : GRUPO_OP))}>One Piece</button>
+          <select className="campo cut" aria-label="Estante" value={grupo} onChange={(e) => setGrupo(e.target.value)}>
+            <option value="">Todo</option>
+            {grupos.map((g) => <option key={g}>{g}</option>)}
+          </select>
+        </div>
+        <p className="dato" role="status">{!cat.listo ? 'Buscando en el Almacén…' : cat.falla || `${total} ${total === 1 ? 'pieza' : 'piezas'}. Toca una y cae en la mesa.`}</p>
+        <div className="fotos">
+          {piezas.map((p) => (
+            <button key={p.id} className="cut" title={p.nota || p.nombre} onClick={() => di(addPiece(world, aDef(p)))}><Foto src={p.foto} /><span>{p.nombre}</span></button>
+          ))}
+        </div>
+        {total > piezas.length && <button className="op cut" onClick={() => setTope((t) => t + TOPE)}>Ver más</button>}
+      </div>
+      <div className="grupo">
+        <Cab>Lo tuyo</Cab>
+        <label className="op cut subir"><Upload className="ico" /> Trae un .glb o una imagen<input className="sr" type="file" multiple accept=".glb,image/png,image/jpeg,image/webp" onChange={(e) => { sube(e.target.files); e.target.value = ''; }} /></label>
+        <p>Se queda en tu equipo: no se sube a ningún sitio.</p>
+      </div>
+    </div>
+  );
+}
+
+export function PanelPoderes({ camara, onTutorial }) {
+  const left = useHud((s) => s.left), right = useHud((s) => s.right), room = useHud((s) => s.roomActive);
+  const grupo = (hand) => POWERS.filter((p) => p.hand === hand).map((p) => (
+    <li key={p.id} className={`poder cut ${camara && (hand === 'left' ? left : right) === p.pose ? 'va' : ''} ${p.room && !room ? 'cerrado' : ''}`}>
+      <p.Icon className="ico" aria-hidden="true" />
+      <div><b>{p.name}{p.jp && <span lang="ja">{p.jp}</span>}</b><em>{camara ? p.how : p.raton}</em><p>{p.what}</p></div>
+    </li>
+  ));
+  return (
+    <div className="panel">
+      {camara && <button className="sec cut" onClick={onTutorial}>Repetir el tutorial</button>}
+      <div className="grupo"><Cab>{camara ? 'Mano izquierda: poder' : 'Los poderes'}</Cab><ul className="poderes" style={{ '--t': 'var(--cian)' }}>{grupo('left')}</ul></div>
+      <div className="grupo"><Cab>{camara ? 'Mano derecha: mando' : 'Las piezas'}</Cab><ul className="poderes" style={{ '--t': 'var(--oro)' }}>{grupo('right')}</ul></div>
+      {!room && <p>Los apagados piden un Room abierto.</p>}
+    </div>
+  );
+}
+
+export function PanelLugar({ lugar, onLugar, coqui, onCoqui }) {
+  return (
+    <div className="panel">
+      <div className="grupo">
+        <Cab>Dónde estamos</Cab>
+        <div className="mesas">
+          {LUGARES.map((l) => <button key={l.id} className="op cut" aria-pressed={lugar === l.id} onClick={() => onLugar(l.id)}><b>{l.nombre}</b><small>{l.nota}</small></button>)}
+        </div>
+      </div>
+      <div className="grupo">
+        <Cab>Ambiente</Cab>
+        <div className="fx solo cut" data-on={coqui ? 1 : 0}><div className="n"><b>Coquíes de noche</b></div><button className="sw" role="switch" aria-checked={coqui} aria-label="Coquíes de noche" onClick={() => onCoqui(!coqui)} /></div>
+        <p>Las casas, las matas y los faroles son piezas del SGX Almacén.</p>
+      </div>
+    </div>
+  );
+}
