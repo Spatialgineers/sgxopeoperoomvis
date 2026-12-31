@@ -16,6 +16,10 @@ Mientras tanto el XP ganado espera en cada equipo y no se pierde.
 - `consola.css`, `pase-sgx.mjs` y `public/brand/` son del estudio: se copian, no se editan.
 - One Piece es la inspiración, no el material: nombres, símbolos y modelos nuevos son nuestros. Nada de copiar personajes, logos, barcos ni arte. Es un homenaje de The Highgineer sin fines de lucro: el aviso (`src/ui/aviso.js`) no se quita de la portada, y nada aquí se cobra.
 - Todo lo 3D pasa por `toonifica` / `aToon`: look anime, con la receta de Look pintado. `src/look/comic.js` se copia de ahí, no se edita.
+- Los modos se inspiran en poderes conocidos, pero nombre, forma y colores son nuestros: así se añade cualquier otro.
+- Al unir versiones no se quita nada: lo que tenía la de AI Studio (modos, ángulo y profundidad de la hoja, cámaras, looks, pilares, Highbot, gestos de dedos) se queda.
+- Las tres frutas de Danelson y sus nombres se quedan como él las trajo.
+- `cuerpo_lector.js`, `comic.js` y `universos.js` son del estudio: se copian, no se editan.
 - Lo de One Piece que traiga Danelson va en su estante, nunca en el Almacén ni en piezas de clientes.
 - Los niños del elenco no salen en una app de cortar.
 - **Nada de `<Sparkles>` de drei con Bloom:** da infinito y la pantalla parpadea en negro. En un shader propio, nada de dividir entre algo que pueda ser cero ni `pow` de un negativo.

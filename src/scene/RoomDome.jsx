@@ -44,8 +44,8 @@ const fragment = /* glsl */ `
     // Banda de escaneo que recorre el domo de arriba a abajo.
     float band = 1.0 - smoothstep(0.0, 0.05, abs(p.y - (1.0 - fract(uTime * 0.18) * 2.0)));
     // Brillo extra cuando se acaba de abrir (uPulse 1 → 0).
-    float borde = smoothstep(0.3, 0.42, rim); // orilla de dibujo: un escalón limpio
-    float a = (0.012 + rim * 0.16 + borde * 0.2 + grid * 0.07 + band * 0.16 + uPulse * 0.25) * uOpacity;
+    float borde = smoothstep(0.52, 0.66, rim); // orilla de dibujo: un escalón limpio
+    float a = (borde * 0.26 + rim * 0.015 + grid * 0.008 + band * 0.02 + uPulse * 0.12) * uOpacity; // que se vean las piezas: el color va en la orilla
     vec3 col = mix(uColor, vec3(1.0), clamp(borde * 0.12 + band * 0.3 + uPulse * 0.4, 0.0, 1.0));
     gl_FragColor = vec4(col, a);
   }
@@ -117,7 +117,7 @@ export function RoomDome() {
           uniforms={uniforms}
           transparent
           depthWrite={false}
-          side={THREE.DoubleSide}
+          side={THREE.BackSide}
           toneMapped={false}
         />
       </mesh>

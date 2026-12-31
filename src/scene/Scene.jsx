@@ -1,7 +1,7 @@
 // ==========================================
 // ESCENA 3D
 // ==========================================
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, PerformanceMonitor } from '@react-three/drei';
@@ -19,6 +19,10 @@ import { visor } from './visor.js';
 import { HojaEnMano } from './Hoja.jsx';
 import { Tinta } from './Tinta.jsx';
 import { Impacto } from './Impacto.jsx';
+import { Universo } from './Universo.jsx';
+import { Modos } from './Modos.jsx';
+import { Brazo } from './Brazo.jsx';
+import { Camaras, Precision } from './Ayudas.jsx';
 
 // Re-renderiza la lista de entidades solo cuando el mundo cambia de estructura.
 function WorldEntities() {
@@ -28,8 +32,9 @@ function WorldEntities() {
 }
 
 // Aberración cromática que "golpea" en cortes y Shambles.
-function PostFX() {
-  const dpr = useThree((s) => s.viewport.dpr);
+function PostFX({ estilo }) {
+  const dpr = useThree((s) => s.viewport.dpr), size = useThree((s) => s.size), comp = useRef();
+  useEffect(() => { comp.current?.setSize(size.width, size.height); }, [dpr, size.width, size.height]); // el compositor no se entera solo de que cambió la resolución
   const ca = useRef();
   const kick = useRef(0);
   useEffect(() => bus.on((ev) => {
@@ -42,10 +47,11 @@ function PostFX() {
     ca.current?.offset.set(o, o * 0.6);
   });
   return (
-    <EffectComposer disableNormalPass multisampling={0}>
+    <EffectComposer ref={comp} disableNormalPass multisampling={0}>
       <Tinta grosor={Math.max(0.7, dpr * 0.85)} />
       <Impacto />
-      <Bloom luminanceThreshold={0.96} luminanceSmoothing={0.1} intensity={0.4} mipmapBlur />
+      <Universo piezas={estilo.piezas} mundo={estilo.mundo} lapiz={estilo.lapiz} />
+      <Bloom luminanceThreshold={1} luminanceSmoothing={0.06} intensity={0.38} mipmapBlur />
       <ChromaticAberration ref={ca} offset={new THREE.Vector2(0.0003, 0.0002)} radialModulation={false} />
       <Vignette eskil={false} offset={0.2} darkness={0.4} />
     </EffectComposer>
@@ -69,7 +75,7 @@ function Encuadre() {
       const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
       const dist = THREE.MathUtils.clamp(Math.max((MEDIO_ANCHO * c.height) / (tan * r.width), (MEDIO_ALTO * c.height) / (tan * r.height)), 20, 58);
       const target = controls?.target ?? new THREE.Vector3();
-      camera.position.sub(target).setLength(dist).add(target);
+      camera.position.sub(target).setLength(dist).add(target); camera.userData.lejos = dist;
       camera.updateProjectionMatrix();
     };
     let pedido = 0;
@@ -83,13 +89,14 @@ function Encuadre() {
   return null;
 }
 
-export function Scene({ lugar, real, quieto }) {
+export function Scene({ lugar, real, quieto, estilo, ligero, linea }) {
   // Si el equipo no da abasto (MediaPipe también usa la GPU), bajamos la resolución.
-  const tope = Math.min(window.devicePixelRatio || 1, window.innerWidth < 700 ? 1.25 : 1.75);
+  const tope = ligero ? 0.75 : Math.min(window.devicePixelRatio || 1, window.innerWidth < 700 ? 1.25 : 1.75);
   const [dpr, setDpr] = useState(tope);
+  useEffect(() => setDpr(tope), [tope]);
   return (
     <Canvas
-      shadows={{ type: THREE.PCFShadowMap }}
+      shadows={ligero ? false : { type: THREE.PCFShadowMap }}
       flat
       frameloop={quieto ? 'never' : 'always'}
       dpr={dpr}
@@ -98,16 +105,20 @@ export function Scene({ lugar, real, quieto }) {
     >
       <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(0.6, d - 0.25))} onIncline={() => setDpr((d) => Math.min(tope, d + 0.25))} flipflops={3} />
       <Controller />
-      <OrbitControls makeDefault enableDamping dampingFactor={0.06} enablePan={false} minDistance={10} maxDistance={64} minPolarAngle={0.9} maxPolarAngle={1.72} minAzimuthAngle={-1.1} maxAzimuthAngle={1.1} target={[0, 0, 0]} />
+      <OrbitControls makeDefault enableDamping dampingFactor={0.06} enablePan={false} minDistance={10} maxDistance={64} minPolarAngle={0.35} maxPolarAngle={1.72} minAzimuthAngle={-1.1} maxAzimuthAngle={1.1} target={[0, 0, 0]} />
       <Encuadre />
       <Lugar id={lugar} real={real} />
       <RoomDome />
       <WorldEntities />
-      <HojaEnMano />
+      <Camaras />
+      <Precision ver={linea} />
+      <Brazo />
+      <Modos />
+      <Suspense fallback={null}><HojaEnMano /></Suspense>
       <HandCursors />
       <Puntero />
       <Effects />
-      <PostFX />
+      <PostFX estilo={estilo} />
     </Canvas>
   );
 }

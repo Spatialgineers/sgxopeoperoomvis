@@ -6,6 +6,8 @@
 import { tracker } from '../core/handTracker.js';
 import { world } from '../core/instance.js';
 import { hands, sceneRefs, CURSOR } from '../scene/Controller.jsx';
+import { cuerpo, mira } from '../core/cuerpo.js';
+import { acciones } from '../scene/acciones.js';
 import { elImpacto } from '../scene/Impacto.jsx';
 import { hud, bus } from '../core/store.js';
 import { makeHand, makeResult, SYNTHETIC_POSES, SYNTHETIC_ORIENTS } from './syntheticHand.js';
@@ -19,7 +21,7 @@ export function installDebugHooks() {
   bus.on((ev) => { if (ev.type !== 'pose') events.push(`${ev.type}${ev.log ? ': ' + ev.log : ''}`); });
 
   const api = {
-    world, hands, hud, tracker, bus, impacto: elImpacto,
+    world, hands, hud, tracker, bus, impacto: elImpacto, cuerpo, mira, acciones,
     camara: () => sceneRefs.camera,
     escena: () => sceneRefs.scene,
     events, // historial de eventos del mundo (para pruebas)

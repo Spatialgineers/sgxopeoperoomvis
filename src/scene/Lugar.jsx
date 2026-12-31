@@ -11,6 +11,7 @@ import { LUGARES } from './lugares.js';
 import { world } from '../core/instance.js';
 import { ponLuz, toonifica } from './toon.js';
 import { ponTinta } from './Tinta.jsx';
+import { conEspejo } from './Brazo.jsx';
 import { junta } from '../piezas/junta.js';
 import { PIRATAS, barco, palma, roca, veta } from '../piezas/piratas.js';
 import { tracker } from '../core/handTracker.js';
@@ -91,7 +92,7 @@ function Cielo({ tex }) {
       <sphereGeometry args={[250, 40, 28]} />
       <shaderMaterial key={tex.uuid} side={THREE.BackSide} depthWrite={false} uniforms={u}
         vertexShader="varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }"
-        fragmentShader={`uniform sampler2D t; uniform float g; varying vec3 d; ${LEE_CIELO} void main(){ gl_FragColor = vec4(cieloEn(t, normalize(d), g), 1.); }`} />
+        fragmentShader={`uniform sampler2D t; uniform float g; varying vec3 d; ${LEE_CIELO} void main(){ gl_FragColor = vec4(min(cieloEn(t, normalize(d), g), vec3(.9)), 1.); }`} />
     </mesh>
   );
 }
@@ -240,10 +241,24 @@ function Cueva() {
       const m = en(g, new THREE.SphereGeometry(1, 26, 14), oro, x, PISO - 0.15, z); m.scale.set(3 * k, 1.7 * k, 2.2 * k);
       for (let i = 0; i < 34; i++) { const a = azar() * 6.28, d = Math.sqrt(azar()), c = en(g, new THREE.CylinderGeometry(0.26, 0.26, 0.09, 14), i % 4 ? oro : S('#d98a1a'), x + Math.cos(a) * d * 3.1 * k, PISO - 0.05 + 1.7 * k * Math.sqrt(Math.max(0, 1 - d * d)), z + Math.sin(a) * d * 2.3 * k); c.rotation.set((azar() - 0.5) * 1.6, 0, (azar() - 0.5) * 1.6); }
     }
-    g.add(piratas('pi-cofre', -10, PISO + 1.35, -5, 0.5, 1.2), piratas('pi-calavera', 10.4, PISO + 2.6, -5.4, -0.4, 1.15), piratas('pi-bandera', 5.4, PISO + 3, -9.6, 0, 1.5));
+    g.add(piratas('pi-cofre', -10, PISO + 1.35, -5, 0.5, 1.2), piratas('pi-bandera', 5.4, PISO + 3, -9.6, 0, 1.5));
     return sombras(toonifica(junta(g)));
   }, []);
   return <primitive object={o} />;
+}
+
+// Los pilares de la versión de AI Studio, en media luna detrás de la mesa.
+const PILARES = [['pillar-story', '#5f8fd0'], ['pillar-showcase', '#00ddff'], ['pillar-spark', '#e0902a'], ['pillar-stage', '#fdcc0d'], ['pillar-system', '#a8b4c8'], ['pillar-synthesize', '#ffffff']];
+function Pilar({ id, color, i }) {
+  const { scene } = useGLTF(`./modelos/${id}.glb`), ref = useRef(), a = THREE.MathUtils.degToRad(-62 + i * 24.8);
+  const o = useMemo(() => { const g = toonifica(scene.clone(true)), c = new THREE.Box3().setFromObject(g), t = c.getSize(new THREE.Vector3()), m = c.getCenter(new THREE.Vector3()), f = new THREE.Group(); g.position.sub(m); f.add(g); f.scale.setScalar(4.1 / Math.max(t.x, t.y, t.z)); return sombras(f); }, [scene]);
+  useFrame(() => { ref.current.rotation.y = -a + Math.sin(world.time * 0.4 + i) * 0.25; ref.current.position.y = 0.9 + Math.sin(world.time * 0.8 + i * 1.1) * 0.16; });
+  return <group position={[Math.sin(a) * 15.5, 0, -Math.cos(a) * 13 + 0.5]}><group ref={ref}><primitive object={o} /></group><mesh position={[0, -3.9, 0]}><cylinderGeometry args={[1.5, 1.8, 2.2, 6]} /><meshToonMaterial color="#1b2b4a" /></mesh><mesh position={[0, -2.76, 0]}><cylinderGeometry args={[1.52, 1.52, 0.09, 6]} /><meshBasicMaterial color={color} toneMapped={false} /></mesh></group>;
+}
+function Craneo() { const { scene } = useGLTF('./modelos/calavera.glb'), o = useMemo(() => sombras(toonifica(scene.clone(true))), [scene]); return <primitive object={o} position={[10.4, PISO + 2.75, -5.4]} rotation={[-0.12, -0.45, 0.08]} scale={1.35} />; }
+function Gremio() {
+  const o = useHecho(() => { const g = new THREE.Group(), p = en(g, new THREE.CylinderGeometry(18, 19, 1.6, 6), S('#22355a'), 0, PISO - 0.8, -3); p.rotation.y = Math.PI / 6; const q = en(g, new THREE.CylinderGeometry(18.2, 18.2, 0.16, 6), S('#d79a30', { metalness: 1 }), 0, PISO - 0.2, -3); q.rotation.y = Math.PI / 6; const r = en(g, new THREE.CylinderGeometry(9, 9, 0.08, 48), S('#2e4877'), 0, PISO - 0.02, 0); r.receiveShadow = true; return sombras(toonifica(junta(g))); }, []);
+  return <><primitive object={o} />{PILARES.map(([id, c], i) => <SinPieza key={id}><Suspense fallback={null}><Pilar id={id} color={c} i={i} /></Suspense></SinPieza>)}</>;
 }
 
 function Monte() {
@@ -292,6 +307,7 @@ function Luces({ L }) {
 /** Tu cuarto de fondo: la cámara, en espejo, detrás de las piezas. */
 function Real() {
   const { scene, size } = useThree();
+  useEffect(() => { conEspejo(true); return () => conEspejo(false); }, []);
   useEffect(() => {
     const t = new THREE.VideoTexture(tracker.video); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping;
     const v = tracker.video, a = (v.videoWidth || 4) / (v.videoHeight || 3) / (size.width / size.height); // cubre sin estirar
@@ -315,7 +331,8 @@ export function Lugar({ id, real }) {
       <Rosa L={L} />
       {L.id === 'cubierta' && <><Cubierta /><Isla x={34} z={-62} k={1.5} palmas={4} semilla={2} /><Isla x={-46} z={-86} k={1.7} palmas={3} semilla={5} /><Barquito x={3} z={-46} k={2.5} giro={0.5} /></>}
       {L.id === 'puerto' && <><Muelle /><Isla x={20} z={-30} k={1.25} palmas={4} semilla={3} /><Barquito x={2} z={-24} k={2.4} giro={2.7} vela="#ffdfb8" /></>}
-      {L.id === 'cueva' && <><Cueva /><Cucubanos n={46} color="#ffd86b" /></>}
+      {L.id === 'cueva' && <><Cueva /><SinPieza><Suspense fallback={null}><Craneo /></Suspense></SinPieza><Cucubanos n={46} color="#ffd86b" /></>}
+      {L.id === 'gremio' && <Gremio />}
       {L.id === 'monte' && <Monte />}
       {L.cucubanos && <Cucubanos />}
       {L.piezas.map(([p, x, y, z, giro, k], i) => (

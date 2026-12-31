@@ -9,9 +9,10 @@ import { clone as clonaEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.
 import { BRAND } from '../config.js';
 import { PIRATAS } from '../piezas/piratas.js';
 import { junta } from '../piezas/junta.js';
-import { aToon } from './toon.js';
+import { aToon, engoma } from './toon.js';
 import { CAPA } from './Impacto.jsx';
-import { SCAN_S } from '../core/world.js';
+import { SCAN_S, integridad } from '../core/world.js';
+import { quemado } from '../core/poderes.js';
 import { world } from '../core/instance.js';
 
 
@@ -87,6 +88,25 @@ function proceduralFruit() {
 const lista = (m) => [].concat(m);
 const hueca = (m) => m.userData.doble || m.alphaTest > 0 || m.transparent; // hojas, telas y techos: no tienen "adentro"
 
+// ---------- goma ----------
+const gomas = new WeakMap(), tmpG = new THREE.Vector3();
+function gomaDe(e) {
+  if (!gomas.has(e)) gomas.set(e, { x: 0, v: 0, hueco: 0, hv: 0, visto: -1, u: { uGolP: { value: new THREE.Vector3() }, uGolD: { value: new THREE.Vector3(0, 0, -1) }, uGolC: { value: new THREE.Vector3() }, uGolA: { value: new THREE.Vector4(0, 0, 0, e.size) }, uHielo: { value: 0 } } });
+  return gomas.get(e);
+}
+function pasoGoma(e, dt) {
+  const g = gomaDe(e), { u } = g, G = e.golpe; dt = Math.min(dt, 1 / 30);
+  if (G && G.t !== g.visto) { g.visto = G.t; u.uGolD.value.copy(G.dir); g.v += 13 * Math.min(1.8, G.fuerza); g.hueco = Math.min(0.75, 0.42 * G.fuerza); g.hv = 0; }
+  let meta = 0;
+  u.uHielo.value += ((e.hielo ? 1 : 0) - u.uHielo.value) * Math.min(1, dt * 7);
+  if (e.enredo) meta = 0.16; // el nailon la aprieta un poco
+  if (world.modo === 'goma' && world.tact?.id === e.id) { const d = tmpG.copy(e.pos).sub(e.home), l = d.length(); if (l > 0.3) { u.uGolD.value.copy(d.divideScalar(l)); meta = -Math.min(1.5, l * 0.16); } }
+  // dos medios pasos: el resorte es duro y a pocos cuadros por segundo se iría al infinito
+  for (let i = 0; i < 2; i++) { const h = dt / 2; g.v += ((meta - g.x) * 260 - g.v * 6.5) * h; g.x = THREE.MathUtils.clamp(g.x + g.v * h, -1.9, 0.62); g.hv += (-g.hueco * 210 - g.hv * 8) * h; g.hueco = THREE.MathUtils.clamp(g.hueco + g.hv * h, -0.5, 0.8); }
+  const c = world.time - e.calambreAt, tiembla = c < 1.1 ? 0.055 * (1 - c / 1.1) * (0.5 + 0.5 * Math.sin(c * 90)) : 0;
+  u.uGolC.value.copy(e.pos); u.uGolP.value.copy(e.pos).addScaledVector(u.uGolD.value, -e.size * 0.85); u.uGolA.value.set(Math.abs(g.x) < 0.002 ? 0 : g.x, Math.abs(g.hueco) < 0.002 ? 0 : g.hueco, tiembla, e.size);
+}
+
 function FruitBody({ template, entity, planes }) {
   const { color, heartless, size } = entity;
   const cortada = planes.length > 0;
@@ -110,7 +130,7 @@ function FruitBody({ template, entity, planes }) {
   // Cara interna (BackSide) emisiva: a través del corte se ve como una sección sólida que brilla.
   const inner = useMemo(() => {
     const s = clonaEsqueleto(template);
-    const mat = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, toneMapped: false });
+    const mat = engoma(new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, toneMapped: false }), gomaDe(entity).u);
     s.traverse((c) => {
       if (!c.isMesh) return;
       if (lista(c.material).every((m) => m.side === THREE.DoubleSide || m.alphaTest > 0 || m.transparent)) c.visible = false;
@@ -148,9 +168,11 @@ function FruitBody({ template, entity, planes }) {
     });
   }, [outer, inner, ghost, planes, heartless]);
 
-  // Centella: destello por dentro y después, carbón con las orillas ardiendo
+  // La goma: un resorte por pieza. El golpe lo comprime y rebota hasta quedarse quieto; al arrastrarla, se estira.
+  useLayoutEffect(() => { const g = gomaDe(entity); outer.traverse((c) => { if (c.isMesh) lista(c.userData.baseMaterial).forEach((m) => { if (m.userData.u) Object.assign(m.userData.u, g.u); }); }); }, [outer, entity]);
+  // Candela: destello por dentro y después, carbón con las orillas ardiendo
   useFrame(() => {
-    const v = entity.quemada ? Math.min(1, (world.time - entity.gammaAt) / 0.5) + 1.6 * Math.exp(-(world.time - entity.gammaAt) * 4) : 0;
+    const v = Math.max(quemado(world, entity) * 0.97, entity.quemada ? Math.min(1, (world.time - entity.gammaAt) / 0.5) + 1.6 * Math.exp(-(world.time - entity.gammaAt) * 4) : 0);
     if (v === visto.current) return;
     visto.current = v;
     outer.traverse((c) => { if (c.isMesh) lista(c.userData.baseMaterial).forEach((m) => { if (m.userData.u) m.userData.u.uGamma.value = v; }); });
@@ -271,6 +293,19 @@ function Reticle({ entity }) {
   );
 }
 
+// La ficha del Catalejo: qué es y cuánto le queda de entera.
+function Ficha({ entity }) {
+  const [tex, lienzo] = useMemo(() => { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return [t, c]; }, []);
+  const dicho = useRef('');
+  useFrame(() => {
+    if (world.time - entity.scanAt > SCAN_S) return;
+    const k = `${entity.fruit.name}|${integridad(entity)}|${entity.tesoro}`; if (k === dicho.current) return; dicho.current = k;
+    const g = lienzo.getContext('2d'), n = integridad(entity); g.clearRect(0, 0, 512, 128); g.fillStyle = 'rgba(5,8,15,.82)'; g.beginPath(); g.moveTo(16, 0); g.lineTo(512, 0); g.lineTo(512, 112); g.lineTo(496, 128); g.lineTo(0, 128); g.lineTo(0, 16); g.fill();
+    g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '600 40px "Chakra Petch", sans-serif'; g.fillText(entity.fruit.name.slice(0, 24), 256, 50, 480); g.fillStyle = entity.tesoro ? '#fdcc0d' : '#00ddff'; g.font = '32px "Share Tech Mono", monospace'; g.fillText(entity.tesoro ? `${n}% entera · tesoro` : `${n}% entera`, 256, 100); tex.needsUpdate = true;
+  });
+  return <mesh position={[0, -1.3, 0]}><planeGeometry args={[1.9, 0.475]} /><meshBasicMaterial map={tex} transparent depthTest={false} depthWrite={false} toneMapped={false} /></mesh>;
+}
+
 // ---------- Catalejo: lo de adentro, por encima de todo ----------
 function Radiografia({ entity }) {
   const g = useRef(), h = useRef();
@@ -290,6 +325,7 @@ function Radiografia({ entity }) {
       <group ref={g} visible={false} renderOrder={22}>
         <mesh ref={h} geometry={heartGeometry}><meshBasicMaterial color={BRAND.HEART} {...X} /></mesh>
         <mesh><ringGeometry args={[1.02, 1.06, 6]} /><meshBasicMaterial color={entity.tesoro ? BRAND.YELLOW : BRAND.CYAN} {...X} /></mesh>
+        <Ficha entity={entity} />
         {entity.tesoro && <mesh position={[0.72, 0.72, 0]}><circleGeometry args={[0.24, 6]} /><meshBasicMaterial color={BRAND.YELLOW} {...X} /></mesh>}
         {entity.tesoro && <mesh position={[0.72, 0.72, 0.01]} rotation-z={0.6}><planeGeometry args={[0.1, 0.3]} /><meshBasicMaterial color="#6b4a00" {...X} /></mesh>}
       </group>
@@ -303,7 +339,8 @@ function Entity({ entity }) {
   const planeCount = entity.planes.length;
   const worldPlanes = useMemo(() => entity.planes.map(() => new THREE.Plane()), [entity.planes]);
 
-  useFrame(() => {
+  useFrame((_, dt) => {
+    if (entity.kind === 'fruit') pasoGoma(entity, dt);
     const g = group.current;
     g.traverse((o) => { if (o.isMesh && !o.layers.isEnabled(CAPA)) o.layers.enable(CAPA); }); // la silueta para los impact frames
     g.position.copy(entity.pos);

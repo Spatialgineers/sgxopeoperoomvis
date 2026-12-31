@@ -38,6 +38,7 @@ export class HandTracker {
     this.latest = { result: null, stamp: 0 };
     this.frameListeners = new Set();
     this.running = false;
+    this.pausa = false;
     this.fps = 0;
     this._lastVideoTime = -1;
   }
@@ -118,7 +119,7 @@ export class HandTracker {
     if (v.readyState >= 2 && v.currentTime !== this._lastVideoTime && !document.hidden) {
       this._lastVideoTime = v.currentTime;
       const now = performance.now();
-      const result = this.landmarker.detectForVideo(v, now);
+      const result = this.pausa ? { landmarks: [] } : this.landmarker.detectForVideo(v, now); // con el cuerpo mandando, las manos descansan
       this._publish(result, now);
     }
     this._schedule();

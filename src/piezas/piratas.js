@@ -77,24 +77,6 @@ function cofre() {
   return g;
 }
 
-export function centella() {
-  const g = new THREE.Group(), oro = M(C.oro, { metal: 1 });
-  // la hoja: larga y con su curva; lomo oscuro y filo claro
-  const x = (t) => 0.34 * t * t, L = 4.1, izq = [], der = [];
-  for (let i = 0; i <= 24; i++) { const t = i / 24, w = 0.15 - 0.03 * t; izq.push([x(t) - w, t * L]); der.push([x(t) + w, t * L]); }
-  pon(g, saca(forma([...izq, [x(1.04) + 0.12, L * 1.075], ...der.reverse()]), 0.05, 0.02), C.acero, [0, 0.12, 0]);
-  const lomo = izq.map(([a, b]) => [a + 0.13, b]).reverse();
-  pon(g, saca(forma([...izq, ...lomo]), 0.09, 0.012), '#5d7396', [0, 0.12, 0]);
-  // la guarda, un engranaje; el mango, trenzado
-  pon(g, engranaje(0.42, 9, 0.12), oro, [0, 0.06, 0], [Math.PI / 2, 0, 0]);
-  pon(g, cil(0.15, 0.13, 0.12), C.oroViejo, [0, 0.18, 0]);
-  pon(g, cil(0.125, 0.135, 1.35, 16), C.negro, [0, -0.68, 0]);
-  for (let i = 0; i < 6; i++) for (const z of [-1, 1]) pon(g, new THREE.OctahedronGeometry(0.085, 0), C.hueso, [0, -0.18 - i * 0.21, z * 0.11], [0, 0, 0], [0.8, 1, 0.4]);
-  pon(g, bola(0.17, 16), oro, [0, -1.4, 0], [0, 0, 0], [1, 0.75, 1]);
-  pon(g, tubo([[0, -1.42, 0], [0.18, -1.62, 0.05], [0.1, -1.86, 0.02], [0.24, -2.1, 0]], 0.035), C.rojo);
-  return g;
-}
-
 function timon() {
   const g = new THREE.Group(), oro = M(C.oro, { metal: 1 });
   pon(g, new THREE.TorusGeometry(1, 0.13, 14, 48), C.madera);
@@ -116,42 +98,16 @@ function ancla() {
   return g;
 }
 
-/** Calavera nuestra: un ojo hueco y el otro, un engranaje encendido. El cráneo sale de una esfera moldeada: sienes, cuencas, pómulos y nariz. */
-function craneo(n) {
-  const geo = new THREE.SphereGeometry(1, n, Math.round(n * 0.75)), P = geo.attributes.position, v = new THREE.Vector3(), c = new THREE.Vector3(), g = (d, r) => Math.exp(-(d * d) / (r * r));
-  for (let i = 0; i < P.count; i++) {
-    v.fromBufferAttribute(P, i); const n = v.clone(), f = Math.max(0, n.z);
-    v.set(n.x * 0.84, n.y * 0.95 + 0.1, n.z * (n.z < 0 ? 1.12 : 0.92));                                   // más hondo que ancho
-    if (n.y < -0.1) { const k = Math.min(1, (-0.1 - n.y) / 0.9); v.x *= 1 - 0.34 * k; v.z = v.z * (1 - 0.28 * k) + (n.z > 0 ? 0.16 * k : -0.1 * k); } // la cara se afina
-    v.x -= Math.sign(n.x) * 0.1 * g(n.y - 0.05, 0.3) * g(n.z - 0.45, 0.35);                                 // sienes
-    for (const s of [-1, 1]) {
-      const d = c.set(s * 0.37, -0.02, 0.93).distanceTo(n); v.addScaledVector(n, -0.34 * g(d, 0.25));       // cuenca
-      v.z += 0.09 * g(Math.hypot(n.x - s * 0.38, (n.y - 0.3) * 1.7), 0.26) * f;                             // ceja
-      v.addScaledVector(n, 0.13 * g(c.set(s * 0.66, -0.4, 0.64).distanceTo(n), 0.24));                      // pómulo
-      v.addScaledVector(n, -0.1 * g(c.set(s * 0.72, -0.68, 0.3).distanceTo(n), 0.26));                      // hueco de la mejilla
-    }
-    v.z -= 0.24 * g(Math.hypot(n.x * 1.5, n.y + 0.4), 0.17) * f; v.z += 0.07 * g(Math.hypot(n.x * 2.2, n.y + 0.14), 0.18) * f; // nariz y su puente
-    P.setXYZ(i, v.x, v.y, v.z);
-  }
-  geo.computeVertexNormals(); return geo;
-}
-const CRANEO = {};
-function calavera(huesos = true) {
-  const g = new THREE.Group(), diente = caja(0.115, 0.2, 0.12, 0.045);
-  pon(g, (CRANEO[huesos] ??= craneo(huesos ? 88 : 40)), C.hueso, [0, 0.32, 0]);
-  for (const s of [-1, 1]) pon(g, bola(0.2, 20), C.negro, [s * 0.315, 0.3, 0.6], [0, 0, 0], [1.05, 1, 0.6]);
-  pon(g, saca(forma([[0, 0.15], [-0.1, -0.09], [-0.02, -0.05], [0.02, -0.05], [0.1, -0.09]]), 0.05, 0.015), C.negro, [0, -0.06, 0.83], [-0.1, 0, 0]);
-  pon(g, engranaje(0.15, 9, 0.06), M(C.cian, { luz: 1.5 }), [0.315, 0.3, 0.73], [0, 0.25, 0]);
-  // dientes en arco, arriba y abajo, y la quijada
-  for (let i = 0; i < 8; i++) { const a = (i - 3.5) * 0.17, x = Math.sin(a) * 0.52, z = 0.28 + Math.cos(a) * 0.47; pon(g, diente, '#f6efdd', [x, -0.46, z], [0, a, 0]); if (i > 0 && i < 7) pon(g, diente, '#efe6cf', [x * 0.94, -0.7, z - 0.03], [0, a, 0], [0.92, 0.85, 1]); }
-  pon(g, tubo([[-0.6, -0.12, -0.05], [-0.56, -0.6, 0.12], [-0.34, -0.9, 0.52], [0, -0.96, 0.66], [0.34, -0.9, 0.52], [0.56, -0.6, 0.12], [0.6, -0.12, -0.05]], 0.12, huesos ? 48 : 24, huesos ? 12 : 8), C.hueso);
-  pon(g, bola(0.2, 18), C.hueso, [0, -0.9, 0.62], [0, 0, 0], [1.25, 0.72, 0.62]);
-  // el pañuelo, con su doblez, el nudo y las puntas
-  pon(g, new THREE.SphereGeometry(1.0, huesos ? 64 : 28, huesos ? 24 : 10, 0, Math.PI * 2, 0, 1.2), C.rojo, [0, 0.45, -0.07], [-0.2, 0, 0], [0.9, 0.95, 1.08]);
-  pon(g, new THREE.TorusGeometry(0.9, 0.065, huesos ? 10 : 6, huesos ? 64 : 32), C.rojo, [0, 0.78, -0.02], [Math.PI / 2 - 0.2, 0, 0], [0.96, 1.13, 1]);
-  pon(g, bola(0.13, 14), C.rojo, [-0.86, 0.62, -0.42]);
-  for (const [a, l] of [[0.35, 0.8], [0.85, 0.62]]) pon(g, tubo([[-0.86, 0.6, -0.42], [-1.06 - a * 0.1, 0.46, -0.5], [-1.1, 0.46 - l * 0.5, -0.46 - a * 0.2], [-1.24, 0.5 - l, -0.5]], 0.07, 20, 8), C.rojo, [0, 0, 0], [0, 0, 0], [1, 1, 1.0]);
-  if (huesos) for (const s of [-1, 1]) { const h = new THREE.Group(); pon(h, torno([[0, -1.35], [0.13, -1.3], [0.085, -0.95], [0.08, 0], [0.085, 0.95], [0.13, 1.3], [0, 1.35]], 18), C.hueso); for (const y of [-1.36, 1.36]) for (const x of [-0.11, 0.11]) pon(h, bola(0.17, 16), C.hueso, [x, y, 0], [0, 0, 0], [1, 0.95, 0.85]); h.position.set(0, -0.62, -0.5); h.rotation.z = s * 1.05; g.add(h); }
+/** El emblema: una calavera de esténcil, plana, con un ojo de engranaje y dos hojas cruzadas. Va en banderas, velas, barriles y bombas. */
+function calavera() {
+  const g = new THREE.Group(), f = new THREE.Shape(), hueco = (P) => { const h = new THREE.Path(); P.forEach(([x, y], i) => (i ? h.lineTo(x, y) : h.moveTo(x, y))); h.closePath(); f.holes.push(h); };
+  f.moveTo(-0.34, -0.98); f.lineTo(-0.44, -0.5); f.lineTo(-0.72, -0.36); f.quadraticCurveTo(-0.92, 0.1, -0.84, 0.5); f.quadraticCurveTo(-0.6, 1.16, 0, 1.18); f.quadraticCurveTo(0.6, 1.16, 0.84, 0.5); f.quadraticCurveTo(0.92, 0.1, 0.72, -0.36); f.lineTo(0.44, -0.5); f.lineTo(0.34, -0.98); f.lineTo(0, -1.08); f.closePath();
+  hueco([[-0.66, 0.2], [-0.2, -0.02], [-0.16, -0.2], [-0.34, -0.3], [-0.6, -0.16]]); // cuenca brava
+  const c = new THREE.Path(); c.absarc(0.4, 0.02, 0.27, 0, Math.PI * 2, true); f.holes.push(c);
+  hueco([[0, -0.12], [-0.13, -0.42], [-0.03, -0.38], [0.03, -0.38], [0.13, -0.42]]);
+  for (const x of [-0.21, -0.07, 0.07, 0.21]) hueco([[x - 0.018, -0.56], [x + 0.018, -0.56], [x + 0.014, -0.9], [x - 0.014, -0.9]]);
+  pon(g, saca(f, 0.3, 0.04), C.hueso); pon(g, saca(f, 0.12, 0.09), C.negro, [0, 0, -0.14]);
+  pon(g, engranaje(0.2, 9, 0.2), M(C.cian, { luz: 1.5 }), [0.4, 0.02, 0.05]);
   return g;
 }
 
@@ -319,11 +275,11 @@ function barrilRon() {
   return g;
 }
 
-/** id → { nombre, color (lo de adentro al cortarla), crea, nota }. Un id no se cambia: va en las mesas. */
+/** id → { nombre, color (lo de adentro al cortarla), nota y crea o url (esculpida en Blender, public/modelos/) }. Un id no se cambia: va en las mesas. */
 export const PIRATAS = {
   'pi-cofre': { nombre: 'Cofre del tesoro', color: '#ffc928', crea: cofre, nota: 'Doblones, gemas y cerradura de engranaje' },
-  'pi-centella': { nombre: 'La Centella', color: '#7fe9ff', crea: centella, nota: 'La hoja de la casa: larga, con guarda de engranaje' },
-  'pi-calavera': { nombre: 'Calavera', color: '#ff5a3c', crea: () => calavera(true), nota: 'Pañuelo rojo y un ojo que todavía mira' },
+  'pi-centella': { nombre: 'La Centella', color: '#7fe9ff', url: 'centella', nota: 'La hoja de la casa: larga, con línea de temple y guarda de engranaje' },
+  'pi-calavera': { nombre: 'La Remendada', color: '#ffb04a', url: 'calavera', nota: 'Cráneo de mar, con las grietas soldadas en oro' },
   'pi-barco': { nombre: 'Barco pirata', color: '#ffb04a', crea: () => barco(), nota: 'Dos palos, ocho cañones y mucho viento' },
   'pi-timon': { nombre: 'Timón', color: '#ffb04a', crea: timon, nota: 'Ocho brazos y el rayo en el centro' },
   'pi-ancla': { nombre: 'Ancla', color: '#7fe9ff', crea: ancla, nota: 'Con su soga enredada' },

@@ -4,6 +4,7 @@ import { tracker } from '../core/handTracker.js';
 import { handFromLabel } from '../core/gestures.js';
 import { useHud } from '../core/store.js';
 import { BRAND } from '../config.js';
+import { cuerpo } from '../core/cuerpo.js';
 import { POSE_LABEL } from './powers.js';
 
 const BONES = [
@@ -25,6 +26,12 @@ export function Camara() {
       ctx.translate(W, 0);
       ctx.scale(-1, 1); // espejo
       if (v.readyState >= 2) ctx.drawImage(v, 0, 0, W, H);
+      if (cuerpo.vivo && cuerpo.puntos) {
+        const P = cuerpo.puntos, L = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
+        ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.strokeStyle = cuerpo.r?.cubre ? BRAND.YELLOW : cuerpo.r?.listo ? BRAND.CYAN : '#ffffff'; ctx.beginPath();
+        for (const [a, b] of L) if ((P[a].visibility ?? 1) > 0.45 && (P[b].visibility ?? 1) > 0.45) { ctx.moveTo(P[a].x * W, P[a].y * H); ctx.lineTo(P[b].x * W, P[b].y * H); }
+        ctx.stroke();
+      }
       ctx.restore();
       ctx.fillStyle = 'rgba(5,8,15,0.35)';
       ctx.fillRect(0, 0, W, H);

@@ -16,8 +16,11 @@ export const useCatalogo = () => useSyncExternalStore((f) => { subs.add(f); retu
 
 // Las frutas de la app también salen en el buscador, en su estante.
 const base = import.meta.env?.BASE_URL ?? './';
-const BOTIN = Object.entries(PIRATAS).map(([id, p]) => ({ id, nombre: p.nombre, grupo: 'Piratas', sub: 'Hechas por SGX', tipo: 'modelo', nota: p.nota, foto: `${base}mini/${id}.webp`, texto: `pirata pirate tesoro treasure barco mar ${p.nota}`, propia: { id, name: p.nombre, grupo: 'Piratas', hecha: id, foto: `${base}mini/${id}.webp`, color: p.color, size: 1.75 } }));
-const PROPIAS = BOTIN.concat(FRUITS.map((f) => ({ id: f.id, nombre: f.name, grupo: GRUPO_OP, sub: f.grupo, tipo: 'modelo', url: f.url, foto: f.foto, texto: 'fruta poder homenaje one piece', propia: f })));
+const BOTIN = Object.entries(PIRATAS).map(([id, p]) => ({ id, nombre: p.nombre, grupo: 'Piratas', sub: 'Hechas por SGX', tipo: 'modelo', nota: p.nota, foto: `${base}mini/${id}.webp`, texto: `pirata pirate tesoro treasure barco mar ${p.nota}`, propia: { id, name: p.nombre, grupo: 'Piratas', ...(p.url ? { url: `${base}modelos/${p.url}.glb`, tipo: 'modelo' } : { hecha: id }), foto: `${base}mini/${id}.webp`, color: p.color, size: 1.75 } }));
+// Lo que trae la app desde la versión de AI Studio
+const GREMIO = [['highbot', 'Highbot', '#00ddff'], ['apex-drone', 'Apex Drone', '#fdcc0d'], ['high-vibes-ball', 'High Vibes Ball', '#ff7ad9'], ['high-wrench', 'High Wrench', '#ffb04a'], ['sgx-guild', 'SGX Guild', '#fdcc0d'], ['sgx-icon', 'SGX', '#fdcc0d'], ['pillar-story', 'SGX.Story', '#5f8fd0'], ['pillar-showcase', 'SGX.Showcase', '#00ddff'], ['pillar-spark', 'SGX.Spark', '#e0902a'], ['pillar-stage', 'SGX.Stage', '#fdcc0d'], ['pillar-system', 'SGX.System', '#a8b4c8'], ['pillar-synthesize', 'SGX.Synthesize', '#ffffff']]
+  .map(([f, name, color]) => { const id = `sx-${f}`, foto = `${base}mini/${id}.webp`; return { id, nombre: name, grupo: 'SGX', sub: 'El Gremio', tipo: 'modelo', url: `${base}modelos/${f}.glb`, foto, texto: 'sgx gremio guild pilar pillar highbot robot', propia: { id, name, grupo: 'SGX', url: `${base}modelos/${f}.glb`, foto, color, size: 1.7 } }; });
+const PROPIAS = BOTIN.concat(GREMIO, FRUITS.map((f) => ({ id: f.id, nombre: f.name, grupo: GRUPO_OP, sub: f.grupo, tipo: 'modelo', url: f.url, foto: f.foto, texto: 'fruta poder homenaje one piece', propia: f })));
 /** Una mesa servida → sus piezas. */
 export const mesaDefs = (m) => m.piezas.map(([id, n]) => defDe(id, n)).filter(Boolean);
 

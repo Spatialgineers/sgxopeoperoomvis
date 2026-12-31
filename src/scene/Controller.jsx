@@ -13,6 +13,10 @@ import {
 import { puntero } from './Puntero.jsx';
 import { visor } from './visor.js';
 import { pulso } from './Impacto.jsx';
+import { MODOS } from '../core/modos.js';
+import { tira } from '../core/poderes.js';
+import { municion, tiroDe } from './Modos.jsx';
+import { acciones } from './acciones.js';
 import { TIMING } from '../config.js';
 import { tracker } from '../core/handTracker.js';
 import { hud, bus, pushLog } from '../core/store.js';
@@ -151,10 +155,11 @@ export function Controller() {
     // ---- 4. Cargas sostenidas y la hoja de Marea Alta ----
     updateCharge(L, now);
     updateCharge(R, now);
+    if (puntero.hala?.mano) puntero.hala.b.copy(hands[puntero.hala.mano].pos);
     hojaViva(R, camera, dt);
 
     // ---- 5. Física + eventos ----
-    stepWorld(world, dt * pulso());
+    stepWorld(world, dt * pulso() * (world.ritmo ?? 1));
     for (const ev of drainEvents(world)) {
       playSfx(ev.type, ev);
       bus.emit(ev);
@@ -165,6 +170,7 @@ export function Controller() {
       hud.set({
         roomActive: world.room.active,
         kroom: world.room.kroom,
+        modo: world.modo,
         oleada: world.oleada ? Math.max(0, Math.ceil(world.oleada.hasta - world.time)) : -1,
         recompensa: world.recompensa,
         combo: world.time <= world.comboHasta ? world.combo : 0,
@@ -184,6 +190,22 @@ export function Controller() {
 
 function onPoseChange(h, { entered, exited }, camera) {
   bus.emit({ type: 'pose', hand: h.hand, entered, exited });
+
+  // Fuera del Remolino las dos manos hacen lo mismo: puño, el golpe del modo; dos dedos y meñique, sus otros ataques.
+  const M = MODOS[world.modo];
+  if (!M.remolino) {
+    if (M.hala) { // la honda: pinza para halar, y al soltar sale
+      if (entered === 'pinch-index') puntero.hala = { a: h.pos.clone(), b: h.pos.clone(), mano: h.hand };
+      if (exited === 'pinch-index' && puntero.hala?.mano === h.hand) { const t = tiroDe(camera, puntero.hala); puntero.hala = null; if (t) report(tira(world, t.o, t.v, municion.tipo)); return; }
+    } else if (h.hand === 'right') {
+      if (exited === 'pinch-index' && world.tact?.via === 'mano') tactRelease(world);
+      if (entered === 'pinch-index' && world.hoverId) report(tactGrab(world, world.hoverId, h.pos));
+    }
+    if (entered === 'fist') acciones[M.toca](pickNearest(h.ndc, camera, sceneRefs.gl ? sceneRefs.gl.domElement.width / sceneRefs.gl.domElement.height : 1.6, 0.35) ?? undefined, { mano: h.hand });
+    if (entered === 'victory') acciones[M.ataques[1][0]]();
+    if (entered === 'pinch-pinky') acciones[M.ataques[2][0]]();
+    return;
+  }
 
   if (h.hand === 'right') {
     if (exited === 'pinch-index' && world.tact?.via === 'mano') tactRelease(world);
@@ -211,7 +233,7 @@ function updateCharge(h, now) {
   const g = h.gesture;
   let kind = null;
   const on = world.room.active;
-  if (!h.present) kind = null;
+  if (!h.present || !MODOS[world.modo].remolino) kind = null;
   else if (h.hand === 'right') kind = on && g.pose === 'fist' && world.targets.length ? 'gamma' : null;
   else if (g.pose === 'open' && !on && g.measure?.palmDown) kind = 'room';
   else if (g.pose === 'open' && on && g.measure?.palmUp) kind = 'kroom';
@@ -240,15 +262,15 @@ function updateCharge(h, now) {
 /** Con Marea Alta la mano derecha es la hoja: moverla rápido corta lo que cruza. */
 const filo = { antes: new THREE.Vector3(), desde: null, estaba: false };
 function hojaViva(h, camera, dt) {
-  const on = h.present && world.room.active && world.room.kroom && !world.tact;
+  // en Modo Corte la espada va siempre en la mano, pero pide más velocidad que con Marea Alta: apuntar no corta
+  const M = MODOS[world.modo], on = h.present && (M.raya || (world.room.active && M.remolino && (world.room.kroom || world.modo === 'corta'))) && !world.tact && !h.gesture.pose.startsWith('pinch'), RAPIDA = world.room.kroom || M.raya ? TIMING.hojaVel : TIMING.hojaVel * 1.7;
   const v = on && filo.estaba ? h.pos.distanceTo(filo.antes) / Math.max(dt, 1e-3) : 0;
-  if (v > TIMING.hojaVel) filo.desde ??= filo.antes.clone();
+  if (v > RAPIDA) filo.desde ??= filo.antes.clone();
   // corta al frenar, o antes si el trazo ya va largo
-  if (filo.desde && (v <= TIMING.hojaVel || filo.desde.distanceTo(h.pos) > 11)) {
+  if (filo.desde && (v <= RAPIDA || filo.desde.distanceTo(h.pos) > 11)) {
     if (on && filo.desde.distanceTo(h.pos) > 2.5) {
       const vista = camera.getWorldDirection(new THREE.Vector3()); vista.callado = true;
-      const r = slash(world, filo.desde, h.pos.clone(), vista);
-      if (r.ok) report(r);
+      if (M.raya) acciones.raya(filo.desde, h.pos.clone(), vista); else { const r = slash(world, filo.desde, h.pos.clone(), vista); if (r.ok) report(r); }
     }
     filo.desde = null;
   }

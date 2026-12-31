@@ -12,9 +12,9 @@ export function Grito() {
     const off = bus.on((ev) => {
       if (ev.type === 'cut') corto = ev.t;
       const g = CALLOUTS[ev.type];
-      if (!g || (g.si && corto !== ev.t)) return; // un tajo al aire no se grita
+      if (!g || (g.si && corto !== ev.t) || (g.mayor && ev.fuerza <= 2 && ev.combo % 4)) return; // los cantazos sueltos no se gritan todos // un tajo al aire no se grita
       clearTimeout(timer);
-      setC({ ...g, text: ev.nombre ?? g.text, pr: ev.combo > 1 ? `Combo x${ev.combo}` : g.pr, oro: ev.kroom || ev.type === 'kroom', id: ++n });
+      setC({ ...g, text: ev.nombre ?? (ev.fuerza > 2 ? 'Cantazo Mayor' : g.text), pr: ev.combo > 1 ? `Combo x${ev.combo}` : g.pr, oro: ev.kroom || ev.type === 'kroom', id: ++n });
       timer = setTimeout(() => setC(null), 1200);
     });
     return () => { off(); clearTimeout(timer); };

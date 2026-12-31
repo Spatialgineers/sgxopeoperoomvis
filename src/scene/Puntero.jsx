@@ -11,11 +11,16 @@ import { BRAND } from '../config.js';
 import { slash, tactGrab, tactRelease, toggleTarget } from '../core/world.js';
 import { pushLog } from '../core/store.js';
 import { pickNearest } from './Controller.jsx';
+import { MODOS } from '../core/modos.js';
+import { tira } from '../core/poderes.js';
+import { municion, tiroDe } from './Modos.jsx';
+import { acciones } from './acciones.js';
 
-export const puntero = { pos: new THREE.Vector3(), sobre: null, tajo: null };
+export const puntero = { pos: new THREE.Vector3(), sobre: null, tajo: null, hala: null };
 
 const ray = new THREE.Raycaster(), plano = new THREE.Plane(), vista = new THREE.Vector3(), ORIGEN = new THREE.Vector3();
 
+const M_ = () => MODOS[world.modo];
 export function Puntero() {
   const { gl, camera, controls, size } = useThree();
   const estela = useRef();
@@ -33,6 +38,7 @@ export function Puntero() {
       ray.ray.intersectPlane(plano, puntero.pos);
     };
     const busca = () => pickNearest(ndc, camera, size.width / size.height, 0.01);
+    let ultimo = { t: 0, x: 0, y: 0, id: null }, multi = null; // doble toque, y gestos de dos o tres dedos
     let g = null; // gesto en curso: { id, x, y, movio, pid }
 
     const baja = (ev) => {
@@ -40,19 +46,22 @@ export function Puntero() {
       if (g) { suelta(); return; } // segundo dedo: es para girar o acercar
       mide(ev);
       g = { id: world.oleada ? null : busca(), x: ev.clientX, y: ev.clientY, movio: false, pid: ev.pointerId };
-      if (g.id || world.room.active) { if (controls) controls.enabled = false; }
-      if (!g.id && world.room.active) puntero.tajo = { a: puntero.pos.clone(), b: puntero.pos.clone() };
+      const M = MODOS[world.modo], corta = (world.room.active && world.modo === 'corta') || !!M.raya;
+      if (M.hala) { if (controls) controls.enabled = false; puntero.hala = { a: puntero.pos.clone(), b: puntero.pos.clone() }; }
+      if (g.id || corta) { if (controls) controls.enabled = false; }
+      if (!g.id && corta) puntero.tajo = { a: puntero.pos.clone(), b: puntero.pos.clone() };
     };
     const mueve = (ev) => {
       if (g && ev.pointerId !== g.pid) return;
       mide(ev);
-      if (!g) { puntero.sobre = ev.pointerType === 'mouse' ? busca() : null; el.style.cursor = puntero.sobre ? 'grab' : world.room.active ? 'crosshair' : ''; return; }
+      if (!g) { puntero.sobre = ev.pointerType === 'mouse' ? busca() : null; el.style.cursor = puntero.sobre ? 'grab' : (world.room.active && world.modo === 'corta') || MODOS[world.modo].raya || MODOS[world.modo].hala ? 'crosshair' : ''; return; }
       if (!g.movio && Math.hypot(ev.clientX - g.x, ev.clientY - g.y) > 8) {
         g.movio = true;
-        if (g.id) { const r = tactGrab(world, g.id, puntero.pos, 'puntero'); if (r.log) pushLog(r.log); }
+        if (g.id && !M_().hala) { const r = tactGrab(world, g.id, puntero.pos, 'puntero'); if (r.log) pushLog(r.log); }
       }
+      if (puntero.hala) puntero.hala.b.copy(puntero.pos);
       if (puntero.tajo) puntero.tajo.b.copy(puntero.pos);
-      if (puntero.tajo && world.oleada && puntero.tajo.a.distanceTo(puntero.pos) > 3.2) {
+      if (puntero.tajo && world.oleada && world.modo === 'corta' && puntero.tajo.a.distanceTo(puntero.pos) > 3.2) {
         const v = camera.getWorldDirection(new THREE.Vector3()); v.callado = true;
         const r = slash(world, puntero.tajo.a, puntero.pos.clone(), v);
         if (r.ok && r.log) pushLog(r.log);
@@ -62,14 +71,21 @@ export function Puntero() {
     const suelta = () => {
       if (controls) controls.enabled = true;
       if (world.tact?.via === 'puntero') tactRelease(world);
-      puntero.tajo = null;
+      puntero.tajo = null; puntero.hala = null;
       g = null;
     };
     const sube = (ev) => {
       if (!g || ev.pointerId !== g.pid) return;
       mide(ev);
       let r = null;
-      if (g.id && !g.movio) r = toggleTarget(world, g.id);
+      const ahora = performance.now(), doble = !g.movio && ahora - ultimo.t < 340 && Math.hypot(ev.clientX - ultimo.x, ev.clientY - ultimo.y) < 36 && ultimo.id === g.id;
+      if (!g.movio) ultimo = { t: doble ? 0 : ahora, x: ev.clientX, y: ev.clientY, id: g.id };
+      const M = MODOS[world.modo], vista = camera.getWorldDirection(new THREE.Vector3());
+      if (M.hala && g.movio && puntero.hala) { const t = tiroDe(camera, puntero.hala); if (t) r = tira(world, t.o, t.v, municion.tipo); }
+      else if (g.id && !g.movio && M.toca) acciones[M.toca](g.id);
+      else if (M.raya && !g.id && g.movio && puntero.tajo) acciones.raya(puntero.tajo.a, puntero.pos.clone(), vista);
+      else if (doble && world.room.active) { if (g.id) { const e = world.entities.find((x) => x.id === g.id); if (e) { world.targets = [e.id]; acciones.mes(); world.targets = []; } } else acciones.shambles(); }
+      else if (g.id && !g.movio) r = toggleTarget(world, g.id);
       else if (!g.id && g.movio && puntero.tajo && !world.oleada) r = slash(world, puntero.tajo.a, puntero.pos.clone(), camera.getWorldDirection(new THREE.Vector3()));
       else if (!g.id && !g.movio && world.targets.length) r = toggleTarget(world, null);
       if (r?.log) pushLog(r.log);
@@ -77,6 +93,19 @@ export function Puntero() {
       if (ev.pointerType !== 'mouse') puntero.sobre = null;
     };
     const fuera = () => { puntero.sobre = null; };
+    // Dos dedos: toque = Revolú, arriba = Marea Alta, abajo = Remolino, de lado = Tajo. Tres dedos: Candela. Separarlos sigue siendo acercar.
+    const centro = (T) => { let x = 0, y = 0; for (const t of T) { x += t.clientX; y += t.clientY; } return [x / T.length, y / T.length]; }, abre = (T) => Math.hypot(T[0].clientX - T[1].clientX, T[0].clientY - T[1].clientY);
+    const tBaja = (ev) => { if (ev.touches.length < 2) return; const c = centro(ev.touches); multi = { n: Math.max(multi?.n ?? 0, ev.touches.length), t: performance.now(), x: c[0], y: c[1], ux: c[0], uy: c[1], s: abre(ev.touches), pinza: false }; };
+    const tMueve = (ev) => { if (!multi || ev.touches.length < 2) return; [multi.ux, multi.uy] = centro(ev.touches); if (Math.abs(abre(ev.touches) - multi.s) > 42) multi.pinza = true; };
+    const tSube = (ev) => {
+      if (!multi || ev.touches.length) return;
+      const m = multi, dx = m.ux - m.x, dy = m.uy - m.y, l = Math.hypot(dx, dy); multi = null; ultimo.t = 0;
+      if (m.pinza || !MODOS[world.modo].remolino) return;
+      if (l < 18) { if (performance.now() - m.t < 340) (m.n > 2 ? acciones.gamma : acciones.shambles)(); return; }
+      if (l < 48) return;
+      if (Math.abs(dx) > Math.abs(dy)) acciones.corta(); else if (dy < 0) acciones.kroom(); else acciones.room();
+    };
+    casa.addEventListener('touchstart', tBaja, { passive: true }); window.addEventListener('touchmove', tMueve, { passive: true }); window.addEventListener('touchend', tSube);
     // en captura y sobre el contenedor: decide antes que OrbitControls
     casa.addEventListener('pointerdown', baja, true);
     window.addEventListener('pointermove', mueve);
@@ -84,7 +113,7 @@ export function Puntero() {
     window.addEventListener('pointercancel', suelta);
     el.addEventListener('pointerleave', fuera);
     return () => {
-      casa.removeEventListener('pointerdown', baja, true);
+      casa.removeEventListener('pointerdown', baja, true); casa.removeEventListener('touchstart', tBaja); window.removeEventListener('touchmove', tMueve); window.removeEventListener('touchend', tSube);
       window.removeEventListener('pointermove', mueve);
       window.removeEventListener('pointerup', sube);
       window.removeEventListener('pointercancel', suelta);

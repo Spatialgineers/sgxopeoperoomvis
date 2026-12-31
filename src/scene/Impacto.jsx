@@ -50,6 +50,7 @@ class ImpactoPass extends Pass {
     if (g.punto) { const p = g.punto.clone().project(this.camara); u.uAt.value.set(THREE.MathUtils.clamp(p.x * 0.5 + 0.5, 0.2, 0.8), THREE.MathUtils.clamp(p.y * 0.5 + 0.5, 0.25, 0.8)); }
   }
   render(gl, entra, sale) {
+    if (Math.abs(this.mascara.width - (entra.width >> 1)) > 1 || Math.abs(this.mascara.height - (entra.height >> 1)) > 1) this.setSize(entra.width, entra.height);
     // las luces van en la misma capa: si cambia cuántas hay, three recompila todo
     const { escena: S, camara: C } = this, capas = C.layers.mask, fondo = S.background, sombra = gl.shadowMap.autoUpdate, alfa = gl.getClearAlpha();
     S.traverse((o) => { if (o.isLight) o.layers.enable(CAPA); });
@@ -74,6 +75,18 @@ export function Impacto() {
     vivo = pass;
     const off = bus.on((ev) => {
       if (ev.type === 'tajo' && ev.nombre && !ev.oleada && (ev.k >= 3 || (ev.kroom && ev.k > 1))) pass.da(ev.kroom ? 'voltaje' : 'anime', ev.kroom ? 'rayo' : 'corte', ev.pos);
+      else if (ev.type === 'cantazo' && (ev.fuerza > 2 || (ev.combo % 5 === 0 && !ev.oleada))) pass.da(ev.fuerza > 2 ? 'golpe' : 'anime', ev.fuerza > 2 ? 'onda' : 'estallido', ev.pos);
+      else if (ev.type === 'quiebre') pass.da('planchas', 'vidrio', ev.pos);
+      else if (ev.type === 'trueno') pass.da('voltaje', 'rayo', ev.pos);
+      else if (ev.type === 'temblor') pass.da('golpe', 'vidrio', null);
+      else if (ev.type === 'apreton') pass.da('tinta', 'corte', ev.pos[0]);
+      else if (ev.type === 'tranque') pass.da('anime', 'corte', ev.pos);
+      else if (ev.type === 'molino') pass.da('anime', 'engranes', ev.pos[0]);
+      else if (ev.type === 'llamarada') pass.da('golpe', 'onda', null);
+      else if (ev.type === 'explota' && ev.tipo === 'bomba') pass.da('golpe', 'estallido', ev.pos);
+      else if (ev.type === 'calambre') pass.da('voltaje', 'rayo', ev.pos[0]);
+      else if (ev.type === 'mes') pass.da('planchas', 'engranes', ev.pos);
+      else if (ev.type === 'scan') pass.da('suave', 'colmena', ev.pos);
       else if (ev.type === 'gamma') pass.da('anime', 'estallido', ev.pos);
       else if (ev.type === 'kroom') pass.da('voltaje', 'rayo', ev.pos);
       else if (ev.type === 'shambles') pass.da('anime', 'vortice', ev.to[0]);
