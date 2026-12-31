@@ -142,7 +142,7 @@ function toFx(ev) {
     case 'scan':
       return [{ ...base, kind: 'barrida', pos: ev.pos, size: ev.radio }];
     case 'gamma':
-      return [{ ...base, kind: 'shock', pos: ev.pos, color: '#7dffb8', from: 0.2, to: 4.5, dur: 0.55, alpha: 1 }, { ...base, kind: 'burst', pos: ev.pos, color: '#7dffb8', size: 1.3 }];
+      return [{ ...base, kind: 'shock', pos: ev.pos, color: '#ff8a2a', from: 0.2, to: 4.5, dur: 0.55, alpha: 1 }, { ...base, kind: 'burst', pos: ev.pos, color: '#ff8a2a', size: 1.3 }];
     case 'kroom':
       return [{ ...base, kind: 'shock', pos: ev.pos, color: BRAND.YELLOW, from: 1, to: 16, dur: 0.8, alpha: 1 }];
     case 'llega':

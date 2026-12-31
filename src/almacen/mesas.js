@@ -4,7 +4,7 @@ export const MESAS = [
   { id: 'abordaje', nombre: 'Al abordaje', nota: 'Bandera negra, cañón, ancla y ron', piezas: [['pi-bandera'], ['a-canon', 'Cañón'], ['pi-centella'], ['pi-barril'], ['pi-ancla']] },
   { id: 'rumbo', nombre: 'Rumbo al tesoro', nota: 'Mapa, brújula, catalejo e isla', piezas: [['pi-mapa'], ['pi-brujula'], ['pi-isla'], ['pi-catalejo'], ['pi-botella']] },
   { id: 'costa', nombre: 'Costa de aquí', nota: 'Garita, faro, fragata, yola y cotorra', piezas: [['a-garita', 'Garita'], ['a-fragata', 'Fragata'], ['a-faro', 'Faro'], ['a-yola', 'Yola'], ['a-cotorra', 'Cotorra']] },
-  { id: 'frutas', nombre: 'Tus frutas', nota: 'Las tres del estante de fans', piezas: [['op-gomu'], ['op-ope'], ['op-mera']] },
+  { id: 'frutas', nombre: 'Tus frutas', nota: 'Goma, Revolú y Candela', piezas: [['op-gomu'], ['op-ope'], ['op-mera']] },
   { id: 'carnaval', nombre: 'Carnaval', nota: 'Caretas de Ponce y de Loíza', piezas: [['a-careta-iguaca', 'Dragón de la iguaca'], ['a-careta-coqui', 'Higüera del coquí'], ['a-careta-loiza', 'Careta de Loíza'], ['a-careta-juey', 'Coco del juey'], ['a-careta-gallo', 'Dragón del gallo']] },
   { id: 'futuro', nombre: 'Jíbaro futurista', nota: 'Coquí jet, engranajes y machete', piezas: [['a-coqui-jet', 'Coquí jet'], ['a-engranajes', 'Tren de engranajes'], ['a-careta-highbot', 'Careta del Highbot'], ['a-nucleo', 'Núcleo de energía'], ['a-cuatro-luz', 'Cuatro de luz']] },
 ];

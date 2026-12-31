@@ -65,8 +65,8 @@ export function Tutorial({ onClose }) {
     <aside className="tutorial cut" aria-live="polite">
       <Icon className="ico" aria-hidden="true" />
       <div>
-        <h3>{fin ? 'Cirujano graduado' : t.title}<small>{Math.min(paso + 1, TUTORIAL.length)}/{TUTORIAL.length}</small></h3>
-        <p>{fin ? 'Ya mandas en tu Room. Pide una oleada y sube tu recompensa.' : t.body}</p>
+        <h3>{fin ? 'Capitanía ganada' : t.title}<small>{Math.min(paso + 1, TUTORIAL.length)}/{TUTORIAL.length}</small></h3>
+        <p>{fin ? 'Ya mandas en tu Remolino. Pide una oleada y sube tu recompensa.' : t.body}</p>
         <div className="barra" style={{ '--v': paso / TUTORIAL.length }} />
       </div>
       <button className="icono" aria-label={fin ? 'Cerrar' : 'Saltar el tutorial'} onClick={() => { marca(); onClose(); }}><X className="ico" /></button>

@@ -17,7 +17,7 @@ export const useCatalogo = () => useSyncExternalStore((f) => { subs.add(f); retu
 // Las frutas de la app también salen en el buscador, en su estante.
 const base = import.meta.env?.BASE_URL ?? './';
 const BOTIN = Object.entries(PIRATAS).map(([id, p]) => ({ id, nombre: p.nombre, grupo: 'Piratas', sub: 'Hechas por SGX', tipo: 'modelo', nota: p.nota, foto: `${base}mini/${id}.webp`, texto: `pirata pirate tesoro treasure barco mar ${p.nota}`, propia: { id, name: p.nombre, grupo: 'Piratas', hecha: id, foto: `${base}mini/${id}.webp`, color: p.color, size: 1.75 } }));
-const PROPIAS = BOTIN.concat(FRUITS.map((f) => ({ id: f.id, nombre: f.name, grupo: GRUPO_OP, sub: f.grupo, tipo: 'modelo', url: f.url, foto: f.foto, texto: 'fruta del diablo akuma no mi one piece', propia: f })));
+const PROPIAS = BOTIN.concat(FRUITS.map((f) => ({ id: f.id, nombre: f.name, grupo: GRUPO_OP, sub: f.grupo, tipo: 'modelo', url: f.url, foto: f.foto, texto: 'fruta poder homenaje one piece', propia: f })));
 /** Una mesa servida → sus piezas. */
 export const mesaDefs = (m) => m.piezas.map(([id, n]) => defDe(id, n)).filter(Boolean);
 

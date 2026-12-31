@@ -8,7 +8,9 @@ import { Billboard, useGLTF, useTexture } from '@react-three/drei';
 import { clone as clonaEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { BRAND } from '../config.js';
 import { PIRATAS } from '../piezas/piratas.js';
+import { junta } from '../piezas/junta.js';
 import { aToon } from './toon.js';
+import { CAPA } from './Impacto.jsx';
 import { SCAN_S } from '../core/world.js';
 import { world } from '../core/instance.js';
 
@@ -48,7 +50,7 @@ function placaDe(tex) {
 
 const hechas = new Map(); // las piezas piratas se hacen en código, una vez
 function plantillaHecha(id) {
-  if (!hechas.has(id)) hechas.set(id, normalizeTemplate(PIRATAS[id].crea()));
+  if (!hechas.has(id)) hechas.set(id, normalizeTemplate(junta(PIRATAS[id].crea())));
   return hechas.get(id);
 }
 
@@ -303,6 +305,7 @@ function Entity({ entity }) {
 
   useFrame(() => {
     const g = group.current;
+    g.traverse((o) => { if (o.isMesh && !o.layers.isEnabled(CAPA)) o.layers.enable(CAPA); }); // la silueta para los impact frames
     g.position.copy(entity.pos);
     g.quaternion.copy(entity.rot);
     g.updateMatrixWorld();

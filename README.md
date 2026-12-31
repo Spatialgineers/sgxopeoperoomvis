@@ -1,6 +1,10 @@
-# Ope Ope Room, edición pirata
+# Mar Revuelto
 
-Abre un **Room** con las manos y corta el botín: cofres, cañones, barcos enteros y lo que traigas. Es un mundo pirata original de Spatialgineers, en dibujo animado hecho 3D. La aventura de *One Piece* fue la inspiración; el barco, la calavera, la espada y los lugares son nuestros.
+Abre un **Remolino** con las manos y corta el botín: cofres, cañones, barcos enteros y lo que traigas.
+
+> **Obra de arte de The Highgineer, en homenaje a *One Piece*. Sin fines de lucro: no genera ingresos.** No es oficial ni está afiliada a Eiichiro Oda, Shueisha o Toei Animation, dueños de *One Piece*. El mundo, las piezas y los nombres son originales de Spatialgineers.
+
+El aviso sale en la portada y en Lugar, y se cambia en `src/ui/aviso.js`. El repo y la llave del SGX Pass se siguen llamando `opeope`: cambiarlos perdería lo que la gente ya ganó.
 
 ```bash
 npm install
@@ -13,25 +17,25 @@ npm test
 
 | Poder | Con las manos | Con ratón o dedo | Tecla |
 |---|---|---|---|
-| **Room** | Izquierda, palma hacia abajo, y aguanta | Botón Room | espacio |
-| **Amputate** | Izquierda, pulgar con índice. El corte sigue tus dedos | Arrastra en lo vacío por encima de las piezas: corta todo lo que cruza | `C` |
-| **Mes** | Izquierda, pulgar con meñique | Botón | `E` |
-| **Shambles** | Izquierda, dos dedos | Botón | `S` |
-| **Target** | Derecha, apunta, y pulgar con meñique | Toca la pieza | |
-| **Takt** | Derecha, apunta, y pulgar con índice | Arrastra la pieza | |
-| **Marea Alta** | Izquierda, con el Room abierto, palma hacia arriba, y aguanta. La derecha se vuelve la espada: muévela rápido y corta | Botón | `K` |
+| **Remolino** | Izquierda, palma hacia abajo, y aguanta | Botón Remolino | espacio |
+| **Tajo** | Izquierda, pulgar con índice. El corte sigue tus dedos | Arrastra en lo vacío por encima de las piezas: corta todo lo que cruza | `C` |
+| **Corazonada** | Izquierda, pulgar con meñique | Botón | `E` |
+| **Revolú** | Izquierda, dos dedos | Botón | `S` |
+| **Echar el ojo** | Derecha, apunta, y pulgar con meñique | Toca la pieza | |
+| **Resaca** | Derecha, apunta, y pulgar con índice | Arrastra la pieza | |
+| **Marea Alta** | Izquierda, con el Remolino abierto, palma hacia arriba, y aguanta. La derecha se vuelve la espada: muévela rápido y corta | Botón | `K` |
 | **Catalejo** | Derecha, dos dedos. Enseña lo de adentro y qué pieza esconde tesoro | Botón | `V` |
-| **Centella** | Derecha, con un target fijo, puño, y aguanta. Quema por dentro y deja la pieza entera | Botón | `G` |
+| **Candela** | Derecha, con una pieza marcada, puño, y aguanta. Quema por dentro y deja la pieza entera | Botón | `G` |
 | **Oleada** | Salta el botín 40 segundos: córtalo en el aire | Botón | `O` |
-| Cerrar | Izquierda, puño, y aguanta | Botón Room | espacio |
+| Cerrar | Izquierda, puño, y aguanta | Botón Cerrar | espacio |
 
-`R` restaura, `M` calla, `1` a `4` abren los paneles. Con los botones, si no hay targets fijados, el poder va a todo lo que hay en cubierta.
+`R` restaura, `M` calla, `1` a `4` abren los paneles. Con los botones, si no hay piezas marcadas, el poder va a todo lo que hay en cubierta.
 
 Cada corte sube tu **recompensa** en doblones: más piezas de un tajo, tajos seguidos (combo hasta x12), tesoro y Marea Alta pagan más. Son puntos del juego; el XP del SGX Pass va aparte. En **Lugar** se escoge mar abierto, el puerto, la cueva o costa adentro, y con cámara se puede poner **tu cuarto de fondo**.
 
 ## El estilo y las piezas piratas
 
-`src/scene/toon.js` pasa todo a dibujo animado: sombra por capas, color encendido y textura lavada, como pintada a mano. `src/scene/Tinta.jsx` le pone la línea. Vale para lo nuestro, lo del Almacén y lo que traiga la persona, así todo se ve del mismo mundo.
+El look es **anime** y sale de [Look pintado](https://claude.ai/artifact/4rmBo3zqEzyiYLCawZx7hT), el estudio de Spatialgineers. `src/scene/toon.js` lleva la luz de su receta Anime (tres pasos, sombra violeta, brillo recortado, contorno) y sus paletas, dentro de un material de three para no perder los cortes. `src/scene/Impacto.jsx` usa su `comic.js`, copiado tal cual en `src/look/`, para los *impact frames*: 16 cuadros a 12 por segundo en los golpes grandes, nunca más de uno cada 1.6 s, y sin destellos si la persona pidió menos movimiento. `src/scene/Tinta.jsx` pone la línea. Vale para lo nuestro, lo del Almacén y lo que traiga la persona, así todo se ve del mismo mundo.
 
 Las quince piezas piratas se hacen en código (`src/piezas/piratas.js`). Para llevarlas al Almacén o a una historia del BATEY:
 
@@ -45,7 +49,7 @@ En **Almacén** se busca entre todo lo del estudio en 3D (y las imágenes, que s
 
 `almacen/copia.json` es el respaldo si las fuentes están caídas (`node herramientas/copia_almacen.mjs` lo pone al día).
 
-### El estante One Piece
+### El estante de homenaje
 
 Va aparte del Almacén, que es de Puerto Rico. Vive en Bunny, en `Apps/sgxopeope/estante/`, y lo lee la app sola cada diez minutos.
 
@@ -77,6 +81,6 @@ Los umbrales de los gestos están en `src/config.js`. `?debug` deja probar con m
 
 ---
 
-Mundo, piezas piratas y marca: Spatialgineers LLC. Proyecto de fans, sin relación con *One Piece* (© Eiichiro Oda / Shueisha, Toei Animation).
+Mundo, piezas piratas y marca: Spatialgineers LLC. *One Piece* © Eiichiro Oda / Shueisha, Toei Animation.
 
 `CONTEXTO.md` es de la versión anterior, hecha en AI Studio. Sus poderes viven aquí y su código sigue en la historia de git.

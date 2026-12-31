@@ -21,7 +21,7 @@ const ROTOS = /mangoit[ao] vfinal (real|2)\.glb$/i;
 const NO_IMAGEN = /\/(Nosotros|press\/fotos|press\/thumbs|social\/speakers|social\/guild|guild-top6|speakers-dia2)|speaker|fundador|equipo/i, SIN_NOMBRE = /^(img|photo|foto|image|dsc|screenshot)?[\s\d()_-]*$|^[0-9a-f]{8} |^(img|photo|whatsapp) /i;
 
 // ---- El estante One Piece (de esta app): lo que Danelson sube con herramientas/sube_estante.mjs. Va aparte del Almacén, que es de Puerto Rico.
-export const ESTANTE = "https://cdn.spatialgineers.com/Apps/sgxopeope/estante/", GRUPO_OP = "One Piece";
+export const ESTANTE = "https://cdn.spatialgineers.com/Apps/sgxopeope/estante/", GRUPO_OP = "Homenaje";
 export function armaEstante(cat) {
   const L = [];
   for (const p of Array.isArray(cat?.piezas) ? cat.piezas : []) {

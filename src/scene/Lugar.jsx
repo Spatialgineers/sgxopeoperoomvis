@@ -4,13 +4,15 @@
 import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Stars, useGLTF } from '@react-three/drei';
+import { useGLTF } from '@react-three/drei';
 import { BRAND } from '../config.js';
 import { CASA } from '../../almacen/indice.mjs';
 import { LUGARES } from './lugares.js';
 import { world } from '../core/instance.js';
-import { LUZ, toonifica } from './toon.js';
-import { PIRATAS, barco, palma, roca } from '../piezas/piratas.js';
+import { ponLuz, toonifica } from './toon.js';
+import { ponTinta } from './Tinta.jsx';
+import { junta } from '../piezas/junta.js';
+import { PIRATAS, barco, palma, roca, veta } from '../piezas/piratas.js';
 import { tracker } from '../core/handTracker.js';
 
 const PISO = -5, MAR = -7.3;
@@ -35,72 +37,85 @@ function Prop({ id, x, y, z, giro, k }) {
   return <primitive object={obj} position={[x, y, z]} rotation-y={THREE.MathUtils.degToRad(giro)} scale={k} />;
 }
 
-// ---------- cielo y nubes ----------
-function Cielo({ L }) {
-  const u = useMemo(() => ({ a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, c: { value: new THREE.Color() }, s: { value: new THREE.Vector3() }, so: { value: new THREE.Color() } }), []);
-  useLayoutEffect(() => { u.a.value.set(L.cielo[0]); u.b.value.set(L.cielo[1]); u.c.value.set(L.cielo[2]); u.so.value.set(L.sol); u.s.value.set(L.oscuro ? -0.42 : 0.5, L.oscuro ? 0.42 : 0.24, -1).normalize(); }, [L, u]);
+// ---------- cielo: cúmulos pintados. Se hornea una vez por lugar en una textura, así no cuesta por cuadro ----------
+const RUIDO = `float h2(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+  float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
+  float fbm(vec2 p){ float a = .5, s = 0.; for(int i=0;i<6;i++){ s += a*n2(p); p = mat2(1.6,1.2,-1.2,1.6)*p; a *= .5; } return s; }`;
+const HORNO = `${RUIDO}
+  uniform vec3 a, b, c, luz, medio, som, so, sol; uniform float cumulo, noche; varying vec2 v;
+  // bultos de coliflor: círculos de varios tamaños que se suman
+  float bultos(vec2 p){ float m = 0.; for(int k=0;k<4;k++){ float e = pow(2.05, float(k)); vec2 q = p*e + float(k)*17.3, i = floor(q); float best = 0.;
+      for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g = i+vec2(float(x),float(y)); float r = .55+.4*h2(g+9.); vec2 d = q-g-vec2(h2(g),h2(g+3.7)); best = max(best, 1.-dot(d,d)/(r*r)); } m += max(best,0.)/e; } return m*.56; }
+  float nube(vec2 p, float base, float alto, float s){ float torre = alto*(.05+1.15*smoothstep(.42,.78,n2(vec2(p.x*1.15+s,s))))*(.65+.6*n2(vec2(p.x*2.3+s*3.,2.))), y = (p.y-base)/max(torre,.001);
+    return bultos(p*vec2(4.2,5.)+s)*.62 + .95*(1.-y) - .5 - smoothstep(.12,-.05,y)*1.2; }
+  void main(){
+    float az = (v.x-.5)*6.28318, el = (v.y-.5)*3.14159; vec3 d = vec3(sin(az)*cos(el), sin(el), -cos(az)*cos(el)); float h = d.y;
+    vec3 k = mix(c, b, smoothstep(-.02,.24,h)); k = mix(k, a, smoothstep(.18,.85,h));
+    float m = max(dot(d, sol),0.); k = mix(k, so, pow(m,14.)*.5); k = mix(k, so, pow(m,120.)*.6);
+    k = mix(k, min(vec3(1.), so*1.05), smoothstep(.99885,.9991,m));
+    // cirros a brochazos, altos
+    float ci = fbm(vec2(az*2.2+el*3.,el*15.))*smoothstep(.28,.6,h); k = mix(k, luz, smoothstep(.56,.8,ci)*.45*cumulo);
+    vec2 ls = normalize(vec2(atan(sol.x,-sol.z)-az, asin(sol.y)-el)+1e-4)*.028;
+    for(int i=0;i<3;i++){ float f = float(i), base = -.03+.015*f, alto = (i==0?.42:i==1?.27:.12)*cumulo; if(cumulo<.05) break; vec2 p = vec2(az*(1.+f*.35)*1.6+f*5.1, el*1.6*(1.+f*.2)); float s = f*7.7+2.;
+      float n = nube(p,base,alto,s), n1 = nube(p+ls*1.6,base,alto,s), n3 = nube(p+ls*4.5,base,alto,s); float dentro = smoothstep(.0,.03,n); if(dentro<.01) continue;
+      float l = clamp((n-n1)*3.2+(n-n3)*1.1+.42,0.,1.) + (fbm(p*9.)-.5)*.22; // de cara al sol, claro
+      vec3 q = mix(som, medio, smoothstep(.16,.24,l)); q = mix(q, luz, smoothstep(.42,.5,l)); q = mix(q, vec3(1.)*max(luz,vec3(.0)), smoothstep(.72,.78,l)*.7);
+      q = mix(q, c, (1.-f*.3)*smoothstep(.2,-.02,el)*.55); // el aire se come la base
+      k = mix(k, q, dentro); }
+    if(noche>.5){ vec2 g = v*vec2(520.,260.), i = floor(g); float e = step(.988,h2(i))*smoothstep(.5,.0,length(fract(g)-.5))*smoothstep(.05,.4,h); float tapa = step(.4,length(k-som)); k += e*vec3(.9,.95,1.)*smoothstep(.5,.2,dot(k,vec3(.33))); }
+    gl_FragColor = vec4(k,1.); }`;
+/** Dónde está el disco del sol o la luna: se ve, aunque la luz venga de más adelante para que las piezas no queden a contraluz. */
+const DISCO = (L) => new THREE.Vector3(L.oscuro ? -0.42 : 0.52, L.oscuro ? 0.5 : L.id === 'puerto' ? 0.13 : 0.62, -1).normalize();
+const crudo = (c) => { const k = new THREE.Color(c); k.convertLinearToSRGB(); return k; }; // el cielo se pinta en color de pantalla
+function useCielo(L) {
+  const gl = useThree((s) => s.gl);
+  const rt = useMemo(() => {
+    const t = new THREE.WebGLRenderTarget(2048, 1024, { depthBuffer: false, generateMipmaps: false }); t.texture.wrapS = THREE.RepeatWrapping;
+    const u = { a: { value: crudo(L.cielo[0]) }, b: { value: crudo(L.cielo[1]) }, c: { value: crudo(L.cielo[2]) }, luz: { value: crudo(L.nubes[0]) }, medio: { value: crudo(L.nubes[1]) }, som: { value: crudo(L.nubes[2]) }, so: { value: crudo(L.sol) }, sol: { value: DISCO(L) }, cumulo: { value: L.cumulo }, noche: { value: L.id === 'monte' ? 1 : 0 } };
+    const m = new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy,0.,1.); }', fragmentShader: HORNO });
+    const g = new THREE.PlaneGeometry(2, 2), q = new THREE.Mesh(g, m), e = new THREE.Scene(), antes = gl.getRenderTarget(); q.frustumCulled = false; e.add(q);
+    gl.setRenderTarget(t); gl.render(e, new THREE.Camera()); gl.setRenderTarget(antes); g.dispose(); m.dispose();
+    return t;
+  }, [L, gl]);
+  useEffect(() => () => rt.dispose(), [rt]);
+  return rt.texture;
+}
+const LEE_CIELO = 'vec3 cieloEn(sampler2D t, vec3 d, float g){ return pow(texture2D(t, vec2(atan(d.x,-d.z)/6.28318+.5+g, asin(clamp(d.y,-1.,1.))/3.14159+.5)).rgb, vec3(2.2)); }';
+const DERIVA = () => Math.sin(world.time * 0.006) * 0.012;
+
+function Cielo({ tex }) {
+  const u = useMemo(() => ({ t: { value: tex }, g: { value: 0 } }), [tex]);
+  useFrame(() => { u.g.value = DERIVA(); });
   return (
     <mesh renderOrder={-10}>
       <sphereGeometry args={[250, 40, 28]} />
-      <shaderMaterial side={THREE.BackSide} depthWrite={false} uniforms={u}
-        vertexShader="varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }"
-        fragmentShader={`uniform vec3 a,b,c,s,so; varying vec3 d;
-          void main(){ vec3 n = normalize(d); float h = n.y; vec3 k = mix(c, b, smoothstep(-.04,.2,h)); k = mix(k, a, smoothstep(.16,.62,h));
-            float m = dot(n, s); k = mix(k, so, smoothstep(.9,1.,m)*.35); k = mix(k, min(vec3(1.), so*1.08), smoothstep(.9962,.9968,m)); // el disco, de orilla limpia
-            gl_FragColor = vec4(k,1.); }`} />
+      <shaderMaterial key={tex.uuid} side={THREE.BackSide} depthWrite={false} uniforms={u}
+        vertexShader="varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }"
+        fragmentShader={`uniform sampler2D t; uniform float g; varying vec3 d; ${LEE_CIELO} void main(){ gl_FragColor = vec4(cieloEn(t, normalize(d), g), 1.); }`} />
     </mesh>
   );
 }
 
-/** Cúmulos: bolas juntas con la base plana. Un solo dibujo para todas. */
-function Nubes({ L }) {
-  const ref = useRef();
-  const datos = useMemo(() => {
-    let s = 4242; const az = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-    const D = [], N = 13;
-    for (let n = 0; n < N; n++) {
-      const a = -1.25 + (n / (N - 1)) * 2.5 + (az() - 0.5) * 0.12, r = 105 + az() * 55, y = n % 3 === 1 ? 24 + az() * 26 : 1 + az() * 9, k = (n % 3 === 1 ? 0.75 : 1.5) + az() * 0.7, cx = Math.sin(a) * r, cz = -Math.cos(a) * r;
-      const B = 9 + Math.floor(az() * 6);
-      for (let i = 0; i < B; i++) { const t = i / (B - 1) - 0.5, alto = 1 - Math.abs(t) * 1.7, q = (3.2 + 3.6 * alto * az() + 2.6 * alto) * k; D.push([cx + Math.cos(a) * t * 30 * k, y + q * 0.42 + alto * 2.4 * k * az(), cz + Math.sin(a) * t * 30 * k + (az() - 0.5) * 5, q]); }
-    }
-    return D;
-  }, []);
-  const u = useMemo(() => ({ luz: { value: new THREE.Color() }, som: { value: new THREE.Color() }, sol: LUZ.sol }), []);
-  useLayoutEffect(() => { u.luz.value.set(L.nubes); u.som.value.set(L.sombra); }, [L, u]);
-  useLayoutEffect(() => { const o = new THREE.Object3D(); datos.forEach(([x, y, z, r], i) => { o.position.set(x, y, z); o.scale.set(r, r * 0.86, r); o.updateMatrix(); ref.current.setMatrixAt(i, o.matrix); }); ref.current.instanceMatrix.needsUpdate = true; }, [datos]);
-  useFrame(() => { ref.current.rotation.y = Math.sin(world.time * 0.008) * 0.12; });
-  return (
-    <instancedMesh ref={ref} args={[null, null, datos.length]} frustumCulled={false}>
-      <icosahedronGeometry args={[1, 4]} />
-      <shaderMaterial uniforms={u}
-        vertexShader="varying vec3 n; void main(){ n = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position,1.); }"
-        fragmentShader="uniform vec3 luz, som, sol; varying vec3 n; void main(){ float l = dot(normalize(n), normalize(sol + vec3(0.,.35,0.))); vec3 c = mix(som, mix(som, luz, .55), smoothstep(-.35,-.15,l)); c = mix(c, luz, smoothstep(.08,.26,l)); gl_FragColor = vec4(c,1.); }" />
-    </instancedMesh>
-  );
-}
-
-// ---------- el mar ----------
-function Mar({ L }) {
-  const u = useMemo(() => ({ t: { value: 0 }, hondo: { value: new THREE.Color() }, claro: { value: new THREE.Color() }, lejos: { value: new THREE.Color() } }), []);
-  useLayoutEffect(() => { u.hondo.value.set(L.mar[0]); u.claro.value.set(L.mar[1]); u.lejos.value.set(L.cielo[2]); }, [L, u]);
-  useFrame(() => { u.t.value = world.time; });
+// ---------- el mar: olas de verdad pintadas en planos; refleja el cielo de ese lugar ----------
+function Mar({ L, tex }) {
+  const u = useMemo(() => ({ t: { value: 0 }, g: { value: 0 }, cielo: { value: tex }, hondo: { value: new THREE.Color(L.mar[0]) }, medio: { value: new THREE.Color(L.mar[1]) }, claro: { value: new THREE.Color(L.mar[2]) }, so: { value: new THREE.Color(L.sol) }, sol: { value: DISCO(L) } }), [L, tex]);
+  useFrame(() => { u.t.value = world.time; u.g.value = DERIVA(); });
   return (
     <mesh rotation-x={-Math.PI / 2} position-y={MAR}>
-      <planeGeometry args={[520, 520, 120, 120]} />
-      <shaderMaterial uniforms={u}
-        vertexShader={`uniform float t; varying vec3 w; varying float o;
-          void main(){ vec4 p = modelMatrix * vec4(position,1.); float f = smoothstep(8.,40.,length(p.xz));
-            o = sin(p.x*.11 + t*.9) * .5 + sin(p.z*.17 - t*.7 + p.x*.05) * .5; p.y += o * .75 * f; w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`}
-        fragmentShader={`uniform vec3 hondo, claro, lejos; uniform float t; varying vec3 w; varying float o;
-          vec2 az(vec2 p){ p = vec2(dot(p,vec2(127.1,311.7)), dot(p,vec2(269.5,183.3))); return fract(sin(p)*43758.5453); }
-          // la red de espuma: distancia a la orilla de cada celda
-          float red(vec2 p){ vec2 i = floor(p), f = fract(p); float a = 8., b = 8.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g = vec2(float(x),float(y)), q = g + .5 + .42*sin(t*.8 + 6.283*az(i+g)) - f; float d = dot(q,q); if(d<a){ b=a; a=d; } else if(d<b) b=d; } return sqrt(b)-sqrt(a); }
-          void main(){ float d = length(w.xz - cameraPosition.xz);
-            vec3 c = mix(hondo, claro, smoothstep(-.7,.9,o)*.75 + .12);
-            float cerca = 1. - smoothstep(35., 110., d);
-            c = mix(c, claro*1.12 + .05, (1.-smoothstep(.1,.16, red(w.xz*.16 + o*.1))) * .45 * cerca);
-            c = mix(c, vec3(1.), (1.-smoothstep(.025,.055, red(w.xz*.34 + 7.))) * .7 * cerca * smoothstep(.15,.6,o));
-            c = mix(c, lejos, smoothstep(70., 230., d)); gl_FragColor = vec4(c,1.); }`} />
+      <planeGeometry args={[520, 520, 150, 150]} />
+      <shaderMaterial key={tex.uuid} uniforms={u}
+        vertexShader={`uniform float t; varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.); float f = smoothstep(9.,40.,length(p.xz));
+            p.y += (sin(p.x*.11 + t*.9) + sin(p.z*.17 - t*.7 + p.x*.05)) * .36 * f; w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`}
+        fragmentShader={`uniform vec3 hondo, medio, claro, so, sol; uniform float t, g; uniform sampler2D cielo; varying vec3 w; ${RUIDO} ${LEE_CIELO}
+          float menudo; float alto(vec2 p){ vec2 q = p + vec2(n2(p*.23+t*.12), n2(p*.23+7.-t*.1))*2.6; float a = 1.-abs(n2(q*vec2(.22,.42)+vec2(t*.12,t*.22))*2.-1.); float b = 1.-abs(n2(q*vec2(.62,1.1)-vec2(t*.2,-t*.34)+5.)*2.-1.); return a*a*.75 + b*b*.3*menudo + .12*(1.-menudo) + n2(p*1.3+t*.4)*.08*menudo; }
+          void main(){ vec3 V = cameraPosition - w; float d = length(V.xz); V = normalize(V); float lejos = smoothstep(22., 120., d), e = .3 + d*.02; menudo = 1.-smoothstep(14., 55., d);
+            float h = alto(w.xz), hx = alto(w.xz+vec2(e,0.)), hz = alto(w.xz+vec2(0.,e)); vec3 N = normalize(vec3((h-hx)/e*.8, 1., (h-hz)/e*.8)); N = normalize(mix(N, vec3(0.,1.,0.), lejos*.75));
+            float fr = pow(1.-max(dot(N,V),0.), 4.); vec3 R = reflect(-V,N); R.y = abs(R.y)+.02; vec3 r = cieloEn(cielo, normalize(R), g);
+            vec3 c = mix(hondo, medio, smoothstep(.38,.46,h)*.75+.12); c = mix(c, claro, smoothstep(.72,.77,h)*.5*(1.-lejos)); // dos planos de color y la cresta
+            c = mix(c, r, clamp(fr*.75+.08, 0., .58));
+            float s = max(dot(R, sol),0.), chispa = smoothstep(.972,.982,s + (n2(w.xz*vec2(.25,1.1)+t*.6)-.5)*.06); c = mix(c, so*1.1, chispa*.85); // el camino del sol
+            float esp = smoothstep(.9,.96,h + n2(w.xz*1.7+t*.4)*.16)*menudo*(1.-lejos); c = mix(c, vec3(1.), esp*.75);
+            c = mix(c, cieloEn(cielo, normalize(vec3(-V.x,.012,-V.z)), g), smoothstep(110., 245., d)); gl_FragColor = vec4(c,1.); }`} />
     </mesh>
   );
 }
@@ -132,13 +147,20 @@ function Rosa({ L }) {
 
 // ---------- tablas ----------
 function tablas(w, h, col) {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d'); let s = 99; const az = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-  const F = 8, a = 512 / F;
-  for (let f = 0; f < F; f++) { let x = -az() * 300; while (x < 1024) { const l = 300 + az() * 260, k = 0.86 + az() * 0.26, C = new THREE.Color(col).multiplyScalar(k); g.fillStyle = `#${C.getHexString()}`; g.fillRect(x, f * a, l, a); g.strokeStyle = 'rgba(70,30,10,.28)'; g.lineWidth = 2.5; for (let i = 0; i < 3; i++) { const y = f * a + 12 + az() * (a - 24); g.beginPath(); g.moveTo(x + 14, y); g.bezierCurveTo(x + l * 0.3, y + 7, x + l * 0.6, y - 7, x + l - 14, y); g.stroke(); } g.fillStyle = 'rgba(50,20,8,.75)'; g.fillRect(x, f * a, 5, a); for (const q of [16, a - 20]) { g.beginPath(); g.arc(x + 20, f * a + q, 4.5, 0, 7); g.fill(); } x += l; } g.fillStyle = 'rgba(50,20,8,.8)'; g.fillRect(0, f * a, 1024, 5); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w / 13, h / 6.5); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 1024; const g = c.getContext('2d'); let s = 99; const az = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const F = 9, a = 1024 / F, tono = (k, m = 0) => { const C = new THREE.Color(col).multiplyScalar(k); C.lerp(new THREE.Color('#6b5a86'), m); return `#${C.getHexString()}`; };
+  for (let f = 0; f < F; f++) { let x = -az() * 700; while (x < 2048) {
+    const l = 620 + az() * 620, k = 0.84 + az() * 0.3, y0 = f * a; g.save(); g.beginPath(); g.rect(x, y0, l, a); g.clip(); g.fillStyle = tono(k, az() * 0.14); g.fillRect(x, y0, l, a);
+    for (let i = 0; i < 26; i++) { const y = y0 + az() * a, o = az(); g.globalAlpha = 0.1 + o * 0.26; g.strokeStyle = o > 0.72 ? tono(1.35) : tono(0.5, 0.12); g.lineWidth = 1 + az() * 4.5; const x1 = x + az() * l * 0.6, x2 = x1 + 90 + az() * l * 0.7; g.beginPath(); g.moveTo(x1, y); g.bezierCurveTo(x1 + (x2 - x1) * 0.3, y + (az() - 0.5) * 16, x1 + (x2 - x1) * 0.7, y + (az() - 0.5) * 16, x2, y + (az() - 0.5) * 6); g.stroke(); }
+    if (az() > 0.45) { const nx = x + 90 + az() * (l - 180), ny = y0 + a * (0.3 + az() * 0.4); for (let i = 4; i > 0; i--) { g.globalAlpha = 0.34; g.strokeStyle = tono(0.42); g.lineWidth = 2.4; g.beginPath(); g.ellipse(nx, ny, i * 7, i * 4, 0, 0, 7); g.stroke(); } }
+    g.globalAlpha = 0.5; g.fillStyle = tono(1.4); g.fillRect(x, y0 + 7, l, 3.5); g.globalAlpha = 0.42; g.fillStyle = tono(0.45, 0.2); g.fillRect(x, y0 + a - 13, l, 13);
+    g.globalAlpha = 1; g.fillStyle = tono(0.2, 0.2); g.fillRect(x, y0, 6, a); for (const q of [26, a - 30]) for (const dx of [30, l - 26]) { g.beginPath(); g.arc(x + dx, y0 + q, 6, 0, 7); g.fill(); } g.restore(); x += l; }
+    g.fillStyle = tono(0.18, 0.2); g.fillRect(0, f * a, 2048, 6); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w / 17, h / 8.5); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 const S = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...o });
-const en = (g, geo, m, x, y, z, r) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); if (r) o.rotation.set(...r); g.add(o); return o; };
+const MADERA = /^#(8a4b22|5f3017|9a6236|5f3a22)$/i;
+const en = (g, geo, m, x, y, z, r) => { if (m.userData.m === undefined) { m.userData.m = MADERA.test(`#${m.color.getHexString()}`); if (m.userData.m) m.userData.grano = veta(geo, 0.6); } const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); if (r) o.rotation.set(...r); g.add(o); return o; };
 const piratas = (id, x, y, z, giro, k) => { const o = PIRATAS[id].crea(); o.position.set(x, y, z); o.rotation.y = giro; o.scale.setScalar(k); return o; };
 
 function Cubierta() {
@@ -162,23 +184,34 @@ function Cubierta() {
     en(g, new THREE.CylinderGeometry(0.34, 0.6, 2.1, 18), osc, 11.8, PISO + 1.05, -5.6); g.add(piratas('pi-timon', 11.8, PISO + 2.9, -5, 0, 1.15));
     g.add(piratas('pi-barril', -13.6, PISO + 1.2, -2.6, 0.4, 1.2), piratas('pi-barril', -14.9, PISO + 1.05, -0.4, -0.5, 1.05), piratas('pi-cofre', 14.6, PISO, -2.4, -0.7, 1.15));
     for (const [x, y] of [[0, 0], [0, 0.17], [0, 0.34]]) en(g, new THREE.TorusGeometry(0.85 - y * 0.5, 0.13, 10, 30), soga, 14 + x, PISO + 0.12 + y * 1.2, 2.4, [Math.PI / 2, 0, 0]);
-    return sombras(toonifica(g));
+    return sombras(toonifica(junta(g)));
   }, []);
   return <primitive object={o} />;
 }
 
+/** Una loma tupida: copas de árbol de varios verdes, en una sola malla por verde. */
+function monte(semilla) {
+  const g = new THREE.Group(), o = new THREE.Object3D(); let s = semilla * 7331; const az = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  ['#2c6b3f', '#3b8147', '#5b9a4a'].forEach((c, k) => {
+    const n = 46, geo = roca(semilla + k, c).children[0].geometry, m = new THREE.InstancedMesh(geo, S(c), n);
+    for (let i = 0; i < n; i++) { const a = az() * 6.28, d = Math.sqrt(az()) * 0.98, y = Math.sqrt(1 - d * d), r = 0.75 + az() * 0.75; o.position.set(-1.4 + Math.cos(a) * d * 7, 0.6 + y * (4 + k * 0.35), -0.8 + Math.sin(a) * d * 4.3); o.rotation.set(az() * 6, az() * 6, 0); o.scale.set(r * 1.25, r, r * 1.2); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }
+    g.add(m);
+  });
+  const d = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 14), S('#2c6b3f')); d.scale.set(7, 4.3, 4.3); d.position.set(-1.4, 0.3, -0.8); g.add(d); return g;
+}
+
 function Isla({ x, z, k = 1, palmas = 3, semilla = 1 }) {
   const o = useHecho(() => {
-    const g = new THREE.Group(); const a = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 18), S('#ffd98c')); a.scale.set(11, 2.4, 7); g.add(a); const h = new THREE.Mesh(new THREE.SphereGeometry(1, 30, 16), S('#3fae55')); h.scale.set(7.4, 5.2, 4.6); h.position.set(-1.4, 0.3, -0.8); g.add(h);
+    const g = new THREE.Group(); const a = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 18), S('#ffd98c')); a.scale.set(11, 2.4, 7); g.add(a); g.add(monte(semilla));
     for (let i = 0; i < palmas; i++) { const p = palma(5 + (i % 3), semilla * 7 + i); p.position.set(-5 + i * 3.6, 1.6 + (i % 2) * 1.8, 2.4 - (i % 2) * 2); p.rotation.y = i * 1.7; p.scale.setScalar(1.25); g.add(p); }
     for (let i = 0; i < 4; i++) { const r = roca(semilla + i * 3); r.position.set(-9 + i * 6.2, 0.2, 3.6 - (i % 2) * 1.4); r.scale.setScalar(1 + (i % 3) * 0.6); g.add(r); }
-    return toonifica(g);
+    return toonifica(junta(g));
   }, []);
   return <primitive object={o} position={[x, MAR, z]} scale={k} />;
 }
 
 function Barquito({ x, z, k = 1, giro = 0, vela }) {
-  const o = useHecho(() => toonifica(barco(vela ? { velaColor: vela } : {})), []);
+  const o = useHecho(() => toonifica(junta(barco(vela ? { velaColor: vela } : {}))), []);
   const ref = useRef();
   useFrame(() => { const t = world.time * 0.8 + x; ref.current.position.y = MAR + 0.45 * k + Math.sin(t) * 0.13 * k; ref.current.rotation.set(Math.sin(t * 0.7) * 0.05, giro, Math.sin(t * 0.9) * 0.035); });
   return <primitive ref={ref} object={o} position={[x, MAR, z]} scale={k} />;
@@ -190,7 +223,7 @@ function Muelle() {
     for (let i = 0; i < 6; i++) for (const z of [-7.8, 7.6]) { const x = -12.4 + i * 5; en(g, new THREE.CylinderGeometry(0.42, 0.48, z < 0 ? 5 : 3.4, 16), osc, x, PISO - (z < 0 ? 0.6 : 1.7), z); if (z < 0) { en(g, new THREE.TorusGeometry(0.47, 0.1, 8, 20), soga, x, PISO + 1.2, z, [Math.PI / 2, 0, 0]); if (i < 5) en(g, new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(x, PISO + 1.2, z), new THREE.Vector3(x + 2.5, PISO + 0.2, z), new THREE.Vector3(x + 5, PISO + 1.2, z)), 14, 0.09, 8), soga, 0, 0, 0); } }
     en(g, new THREE.BoxGeometry(26.4, 0.35, 0.5), mad, 0, PISO - 0.2, 8.1);
     g.add(piratas('pi-barril', 10.6, PISO + 1.15, -3.6, 0.3, 1.15), piratas('pi-barril', 11.8, PISO + 1, -1.7, -0.4, 1), piratas('pi-ancla', -11.4, PISO + 1.9, -4.2, 0.5, 1.35));
-    return sombras(toonifica(g));
+    return sombras(toonifica(junta(g)));
   }, []);
   return <primitive object={o} />;
 }
@@ -208,7 +241,7 @@ function Cueva() {
       for (let i = 0; i < 34; i++) { const a = azar() * 6.28, d = Math.sqrt(azar()), c = en(g, new THREE.CylinderGeometry(0.26, 0.26, 0.09, 14), i % 4 ? oro : S('#d98a1a'), x + Math.cos(a) * d * 3.1 * k, PISO - 0.05 + 1.7 * k * Math.sqrt(Math.max(0, 1 - d * d)), z + Math.sin(a) * d * 2.3 * k); c.rotation.set((azar() - 0.5) * 1.6, 0, (azar() - 0.5) * 1.6); }
     }
     g.add(piratas('pi-cofre', -10, PISO + 1.35, -5, 0.5, 1.2), piratas('pi-calavera', 10.4, PISO + 2.6, -5.4, -0.4, 1.15), piratas('pi-bandera', 5.4, PISO + 3, -9.6, 0, 1.5));
-    return sombras(toonifica(g));
+    return sombras(toonifica(junta(g)));
   }, []);
   return <primitive object={o} />;
 }
@@ -217,7 +250,7 @@ function Monte() {
   const o = useHecho(() => {
     const g = new THREE.Group(); const p = en(g, new THREE.CylinderGeometry(24, 26, 2.4, 48), S('#2f7a4a'), 0, PISO - 1.2, -6); p.userData.piso = true; const c = en(g, new THREE.CylinderGeometry(8, 8, 0.12, 48), S('#c79b62'), 0, PISO - 0.04, 0); c.receiveShadow = true;
     for (const [x, z, h, s] of [[-17, -10, 8, 3], [16, -8, 7, 5], [18.5, -13, 9, 7], [-19, -4, 6, 11]]) { const q = palma(h, s); q.position.set(x, PISO, z); q.scale.setScalar(1.35); g.add(q); }
-    return sombras(toonifica(g));
+    return sombras(toonifica(junta(g)));
   }, []);
   return <primitive object={o} />;
 }
@@ -245,13 +278,13 @@ function Cucubanos({ n = 60, color = '#d8ff5e' }) {
 }
 
 function Luces({ L }) {
-  const ref = useRef();
-  useLayoutEffect(() => { LUZ.borde.value.set(L.borde); LUZ.sol.value.set(...L.posSol).normalize(); }, [L]);
+  useLayoutEffect(() => { ponLuz(L.paleta, L.posSol); ponTinta(); }, [L]);
   return (
     <>
-      <hemisphereLight args={[L.cielito, L.suelito, L.hemi]} />
-      <directionalLight ref={ref} position={L.posSol} intensity={L.fuerza} color={L.sol} castShadow shadow-mapSize={[1024, 1024]} shadow-bias={-0.0006} shadow-normalBias={0.06} shadow-camera-left={-18} shadow-camera-right={18} shadow-camera-top={16} shadow-camera-bottom={-14} shadow-camera-near={1} shadow-camera-far={60} />
-      {L.oscuro && [-7.6, 8.2].map((x) => <pointLight key={x} position={[x, -2.2, -3.6]} intensity={70} color="#ffb04a" distance={22} />)}
+      <directionalLight position={L.posSol} intensity={3} color="#ffffff" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0006} shadow-normalBias={0.05} shadow-camera-left={-18} shadow-camera-right={18} shadow-camera-top={16} shadow-camera-bottom={-14} shadow-camera-near={1} shadow-camera-far={60} />
+      {/* siempre dos lámparas: si cambia cuántas luces hay, three recompila todo */}
+      {[-7.6, 8.2].map((x) => <pointLight key={x} position={[x, -2.2, -3.6]} intensity={L.oscuro ? 95 : 0} color="#ff9a3c" distance={20} />)}
+      <hemisphereLight args={['#dfeaff', '#8a7a9a', 1.2]} />
     </>
   );
 }
@@ -269,6 +302,8 @@ function Real() {
   return null;
 }
 
+function Fondo({ L }) { const tex = useCielo(L); return <><Cielo tex={tex} /><Mar L={L} tex={tex} /></>; }
+
 const CUBRE = LUGARES[0];
 export function Lugar({ id, real }) {
   const L = LUGARES.find((x) => x.id === id) ?? CUBRE;
@@ -276,10 +311,7 @@ export function Lugar({ id, real }) {
   return (
     <group key={L.id}>
       <Luces L={L} />
-      <Cielo L={L} />
-      {L.oscuro && L.id !== 'cueva' && <Stars radius={150} depth={30} count={1200} factor={5} saturation={0} fade speed={0.6} />}
-      {L.id !== 'cueva' && <Nubes L={L} />}
-      <Mar L={L} />
+      <Fondo L={L} />
       <Rosa L={L} />
       {L.id === 'cubierta' && <><Cubierta /><Isla x={34} z={-62} k={1.5} palmas={4} semilla={2} /><Isla x={-46} z={-86} k={1.7} palmas={3} semilla={5} /><Barquito x={3} z={-46} k={2.5} giro={0.5} /></>}
       {L.id === 'puerto' && <><Muelle /><Isla x={20} z={-30} k={1.25} palmas={4} semilla={3} /><Barquito x={2} z={-24} k={2.4} giro={2.7} vela="#ffdfb8" /></>}

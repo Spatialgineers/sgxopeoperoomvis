@@ -9,6 +9,7 @@ import { MESAS } from '../almacen/mesas.js';
 import { LUGARES } from '../scene/lugares.js';
 import { POWERS } from './powers.js';
 import { MAX_MESA } from '../config.js';
+import { AVISO } from './aviso.js';
 
 const di = (r) => { if (r?.log) pushLog(r.log); };
 const Cab = ({ children }) => <h2 className="cab"><i />{children}</h2>;
@@ -84,7 +85,7 @@ export function PanelAlmacen() {
         <Cab>Busca y corta</Cab>
         <label className="busca"><span className="sr">Buscar en el Almacén</span><Search className="ico" /><input className="campo cut" type="search" placeholder="cofre, cañón, faro…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
         <div className="pareja">
-          <button className="op cut" aria-pressed={grupo === GRUPO_OP} onClick={() => setGrupo((g) => (g === GRUPO_OP ? '' : GRUPO_OP))}>One Piece</button>
+          <button className="op cut" aria-pressed={grupo === GRUPO_OP} onClick={() => setGrupo((g) => (g === GRUPO_OP ? '' : GRUPO_OP))}>Homenaje</button>
           <select className="campo cut" aria-label="Estante" value={grupo} onChange={(e) => setGrupo(e.target.value)}>
             <option value="">Todo</option>
             {grupos.map((g) => <option key={g}>{g}</option>)}
@@ -120,7 +121,7 @@ export function PanelPoderes({ camara, onTutorial }) {
       {camara && <button className="sec cut" onClick={onTutorial}>Repetir el tutorial</button>}
       <div className="grupo"><Cab>{camara ? 'Mano izquierda: poder' : 'Los poderes'}</Cab><ul className="poderes" style={{ '--t': 'var(--cian)' }}>{grupo('left')}</ul></div>
       <div className="grupo"><Cab>{camara ? 'Mano derecha: mando' : 'Las piezas'}</Cab><ul className="poderes" style={{ '--t': 'var(--oro)' }}>{grupo('right')}</ul></div>
-      {!room && <p>Los apagados piden un Room abierto.</p>}
+      {!room && <p>Los apagados piden el Remolino abierto.</p>}
     </div>
   );
 }
@@ -139,6 +140,11 @@ export function PanelLugar({ lugar, onLugar, coqui, onCoqui, camara, real, onRea
         {camara && <div className="fx solo cut" data-on={real ? 1 : 0}><div className="n"><b>Tu cuarto de fondo</b></div><button className="sw" role="switch" aria-checked={real} aria-label="Tu cuarto de fondo" onClick={() => onReal(!real)} /></div>}
         <div className="fx solo cut" data-on={coqui ? 1 : 0}><div className="n"><b>Mar y gaviotas</b></div><button className="sw" role="switch" aria-checked={coqui} aria-label="Mar y gaviotas" onClick={() => onCoqui(!coqui)} /></div>
         <p>El barco, la cueva y el botín los hicimos nosotros. El faro, la fragata, los cañones y la cotorra son del SGX Almacén.</p>
+      </div>
+      <div className="grupo">
+        <Cab>Sobre esta obra</Cab>
+        <p>{AVISO.corto}</p>
+        <p>{AVISO.largo}</p>
       </div>
     </div>
   );

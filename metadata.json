@@ -1,6 +1,6 @@
 {
-  "name": "Ope Ope Room",
-  "description": "Abre un ROOM con las manos y corta lo que sea del SGX Almacén: cofres, cañones, barcos y lo que traigas. Mundo pirata original de Spatialgineers.",
+  "name": "Mar Revuelto",
+  "description": "Abre un Remolino con las manos y corta lo que sea del SGX Almacén: cofres, cañones, barcos y lo que traigas. Obra de arte de The Highgineer en homenaje a One Piece, sin fines de lucro.",
   "requestFramePermissions": ["camera"],
   "majorCapabilities": []
 }

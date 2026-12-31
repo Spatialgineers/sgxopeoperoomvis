@@ -45,7 +45,7 @@ const fragment = /* glsl */ `
     float band = 1.0 - smoothstep(0.0, 0.05, abs(p.y - (1.0 - fract(uTime * 0.18) * 2.0)));
     // Brillo extra cuando se acaba de abrir (uPulse 1 → 0).
     float borde = smoothstep(0.3, 0.42, rim); // orilla de dibujo: un escalón limpio
-    float a = (0.012 + rim * 0.22 + borde * 0.3 + grid * 0.07 + band * 0.16 + uPulse * 0.25) * uOpacity;
+    float a = (0.012 + rim * 0.16 + borde * 0.2 + grid * 0.07 + band * 0.16 + uPulse * 0.25) * uOpacity;
     vec3 col = mix(uColor, vec3(1.0), clamp(borde * 0.12 + band * 0.3 + uPulse * 0.4, 0.0, 1.0));
     gl_FragColor = vec4(col, a);
   }

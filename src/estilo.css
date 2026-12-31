@@ -72,7 +72,7 @@ sgx-pass { --sgx-pass-top: 24%; }
 .destello { position: fixed; inset: 0; z-index: 4; pointer-events: none; animation: destello .4s ease-out forwards; }
 .grito.dorado strong { background-image: linear-gradient(#fff 14%, #ffe99a 34%, #b87000 52%, #fff3cf 60%, #fdcc0d 88%); filter: drop-shadow(0 4px 0 #3a1d0a) drop-shadow(0 0 22px rgba(253, 204, 13, .5)); }
 .grito.largo strong { font-size: clamp(2.6rem, 8.5vw, 7rem); text-align: center; }
-.destello.verde { background: radial-gradient(circle, rgba(125, 255, 184, .45), transparent 75%); }
+.destello.verde { background: radial-gradient(circle, rgba(255, 138, 42, .5), transparent 75%); }
 .destello.cian { background: radial-gradient(circle, rgba(127, 233, 255, .65), rgba(0, 221, 255, .2)); }
 .destello.blanco { background: rgba(255, 246, 205, .26); animation-duration: .2s; }
 .destello.rojo { background: radial-gradient(circle, rgba(255, 31, 75, .32), transparent 70%); }
@@ -88,7 +88,7 @@ sgx-pass { --sgx-pass-top: 24%; }
 .botones { display: grid; grid-template-columns: 1.7fr 1fr; gap: 9px; } .botones button { min-height: 54px; font-size: 1.0625rem; text-transform: none; }
 .entrada .chico { font-size: .875rem; color: var(--tinta-3); }
 .aviso-mal { padding: 9px 13px; border-left: 3px solid var(--alerta); background: rgba(255, 187, 0, .12); color: #fff; font-size: .9375rem; }
-.credito { font-size: .8rem; color: #a9b5c9; text-align: center; text-shadow: 0 1px 3px #000; }
+.credito { max-width: 780px; font-size: .8rem; line-height: 1.4; color: #d4dcea; text-align: center; text-shadow: 0 1px 3px #000; } .credito b { font-weight: 600; color: #fff; }
 
 /* ==== las cuatro formas de consola.css ==== */
 @media (max-width: 1180px) { .accion .op span { display: none; } .accion .op { width: 50px; padding: 0; } }
@@ -102,7 +102,7 @@ sgx-pass { --sgx-pass-top: 24%; }
   .botones { grid-template-columns: 1fr; } .entrada { padding: 15px 15px 12px; } .inicio { padding-inline: 10px; }
 }
 @media (max-width: 699px) and (min-height: 481px) and (max-height: 640px) {
-  .titulo h1 { font-size: clamp(2.4rem, 12.5vh, 4.4rem); } .credito { display: none; }
+  .titulo h1 { font-size: clamp(1.9rem, 9.5vh, 3.6rem); } .titulo b { font-size: .9375rem; padding: 3px 12px; } .credito span { display: none; } .credito span { display: none; }
   .entrada > p:first-child { font-size: .9375rem; line-height: 1.35; } .botones button { min-height: 46px; } .entrada { gap: 9px; }
 }
 /* de lado */
@@ -116,7 +116,7 @@ sgx-pass { --sgx-pass-top: 24%; }
 @media (max-height: 599px) and (max-width: 860px) { .cuenta { display: none; } }
 @media (max-height: 480px) and (max-width: 860px) { .accion { gap: 3px; } .accion .op, .accion .op.mas { width: 36px; } .accion .acc { min-width: 0; padding: 0 9px; } }
 @media (max-height: 480px) {
-  .estado .marca, .credito, .dice { display: none; }
+  .estado .marca, .credito span, .dice { display: none; }
   .accion { padding: 5px; } .accion :is(.acc, .op) { min-height: 40px; }
   .entrada > p:first-child { font-size: .9375rem; } .titulo b { display: none; }
 }

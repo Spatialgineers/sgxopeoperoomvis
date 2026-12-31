@@ -19,9 +19,9 @@ export const BRAND = {
 // Las tres frutas viajan con la app, optimizadas: 7.7 MB en vez de 25.
 const base = import.meta.env?.BASE_URL ?? './';
 export const FRUITS = [
-  { id: 'op-gomu', name: 'Gomu Gomu no Mi', grupo: 'Frutas del diablo', url: `${base}modelos/gomu.glb`, foto: `${base}mini/op-gomu.webp`, color: '#a05cff', size: 1.9 },
-  { id: 'op-ope', name: 'Ope Ope no Mi', grupo: 'Frutas del diablo', url: `${base}modelos/ope.glb`, foto: `${base}mini/op-ope.webp`, color: '#ff2d78', size: 1.9, escala: 1.1 },
-  { id: 'op-mera', name: 'Mera Mera no Mi', grupo: 'Frutas del diablo', url: `${base}modelos/mera.glb`, foto: `${base}mini/op-mera.webp`, color: '#ff6a00', size: 1.9 },
+  { id: 'op-gomu', name: 'Fruta de Goma', grupo: 'Homenaje', url: `${base}modelos/gomu.glb`, foto: `${base}mini/op-gomu.webp`, color: '#a05cff', size: 1.9 },
+  { id: 'op-ope', name: 'Fruta del Revolú', grupo: 'Homenaje', url: `${base}modelos/ope.glb`, foto: `${base}mini/op-ope.webp`, color: '#ff2d78', size: 1.9, escala: 1.1 },
+  { id: 'op-mera', name: 'Fruta de Candela', grupo: 'Homenaje', url: `${base}modelos/mera.glb`, foto: `${base}mini/op-mera.webp`, color: '#ff6a00', size: 1.9 },
 ];
 
 export const MEDIAPIPE = {
@@ -47,7 +47,7 @@ export const TIMING = {
   roomChargeMs: 450,    // sostener palma abajo para abrir ROOM
   collapseMs: 1200,     // sostener puño para colapsar ROOM
   kroomMs: 700,         // palma arriba, sostener: Marea Alta
-  gammaMs: 800,         // puño derecho, sostener: Centella
+  gammaMs: 800,         // puño derecho, sostener: Candela
   hojaVel: 13,          // Marea Alta: unidades por segundo para que mover la mano sea un tajo
 };
 

@@ -2,11 +2,11 @@
 // Cada una es algo que la persona HIZO; tope de las reglas del Summit: 80 XP por misión.
 export const APP = 'opeope';
 export const MISIONES = [
-  { id: 'primer-room', xp: 20, es: 'Abre tu primer ROOM', en: 'Open your first ROOM' },
+  { id: 'primer-room', xp: 20, es: 'Abre tu primer Remolino', en: 'Open your first Remolino' },
   { id: 'corte-criollo', xp: 30, es: 'Corta una pieza del Almacén', en: 'Cut a piece from the Almacén' },
   { id: 'corazon-de-vuelta', xp: 30, es: 'Saca un corazón y devuélvelo', en: 'Take a heart out and give it back' },
-  { id: 'un-solo-tajo', xp: 40, es: 'Corta 3 piezas de un solo tajo', en: 'Cut 3 pieces in one stroke', pista: 'Pon varias en la mesa y arrastra largo' },
-  { id: 'shambles-triple', xp: 40, es: 'Haz Shambles con 3 targets', en: 'Shambles with 3 targets' },
+  { id: 'un-solo-tajo', xp: 40, es: 'Corta 3 piezas de un solo tajo', en: 'Cut 3 pieces in one stroke', pista: 'Pon varias en cubierta y arrastra largo' },
+  { id: 'shambles-triple', xp: 40, es: 'Haz un Revolú con 3 piezas', en: 'Do a Revolú with 3 pieces' },
   { id: 'cirujano', xp: 60, es: 'Termina el tutorial con las manos', en: 'Finish the hands tutorial' },
   { id: 'pieza-con-tesoro', xp: 40, es: 'Encuentra un tesoro con Catalejo y córtalo', en: 'Find treasure with Catalejo and cut it' },
   { id: 'oleada-de-veinte', xp: 60, es: 'Corta 20 piezas en una oleada', en: 'Cut 20 pieces in one wave' },

@@ -18,6 +18,7 @@ import { Puntero } from './Puntero.jsx';
 import { visor } from './visor.js';
 import { HojaEnMano } from './Hoja.jsx';
 import { Tinta } from './Tinta.jsx';
+import { Impacto } from './Impacto.jsx';
 
 // Re-renderiza la lista de entidades solo cuando el mundo cambia de estructura.
 function WorldEntities() {
@@ -42,7 +43,8 @@ function PostFX() {
   });
   return (
     <EffectComposer disableNormalPass multisampling={0}>
-      <Tinta grosor={Math.max(0.8, dpr)} />
+      <Tinta grosor={Math.max(0.7, dpr * 0.85)} />
+      <Impacto />
       <Bloom luminanceThreshold={0.96} luminanceSmoothing={0.1} intensity={0.4} mipmapBlur />
       <ChromaticAberration ref={ca} offset={new THREE.Vector2(0.0003, 0.0002)} radialModulation={false} />
       <Vignette eskil={false} offset={0.2} darkness={0.4} />

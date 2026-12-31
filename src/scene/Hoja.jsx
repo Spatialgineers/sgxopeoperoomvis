@@ -4,12 +4,13 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { world } from '../core/instance.js';
 import { centella } from '../piezas/piratas.js';
+import { junta } from '../piezas/junta.js';
 import { toonifica } from './toon.js';
 import { hands } from './Controller.jsx';
 import { puntero } from './Puntero.jsx';
 
 let molde = null;
-export const nuevaHoja = () => (molde ??= toonifica(centella())).clone(true);
+export const nuevaHoja = () => (molde ??= toonifica(junta(centella()))).clone(true);
 
 export function HojaEnMano() {
   const ref = useRef(), hoja = useMemo(() => nuevaHoja(), []);

@@ -29,15 +29,15 @@ function Barra({ callado }) {
     <div className="mando">
       {!callado && <p key={logId} className="dice" role="status">{log}</p>}
       <div className="accion cut">
-        <button className="acc cut" aria-pressed={room} onClick={acciones.room}><CircleDashed className="ico" />{room ? 'Cerrar' : 'Room'}</button>
-        <button className="op cut" disabled={!room} onClick={acciones.corta}><Slice className="ico" /><span>Amputate</span></button>
-        <button className="op cut" disabled={!room} onClick={acciones.mes}><HeartPulse className="ico" /><span>Mes</span></button>
-        <button className="op cut" disabled={!room} onClick={acciones.shambles}><Shuffle className="ico" /><span>Shambles</span></button>
+        <button className="acc cut" aria-pressed={room} onClick={acciones.room}><CircleDashed className="ico" />{room ? 'Cerrar' : 'Remolino'}</button>
+        <button className="op cut" disabled={!room} onClick={acciones.corta}><Slice className="ico" /><span>Tajo</span></button>
+        <button className="op cut" disabled={!room} onClick={acciones.mes}><HeartPulse className="ico" /><span>Corazonada</span></button>
+        <button className="op cut" disabled={!room} onClick={acciones.shambles}><Shuffle className="ico" /><span>Revolú</span></button>
         <button className="op cut mas" disabled={!room} aria-label="Catalejo" title="Catalejo (V)" onClick={acciones.scan}><Telescope className="ico" /></button>
-        <button className="op cut mas" disabled={!room} aria-label="Centella" title="Centella (G)" onClick={acciones.gamma}><Zap className="ico" /></button>
+        <button className="op cut mas" disabled={!room} aria-label="Candela" title="Candela (G)" onClick={acciones.gamma}><Zap className="ico" /></button>
         <button className="op cut mas" disabled={!room} aria-label="Marea Alta" title="Marea Alta (K)" aria-pressed={kroom} onClick={acciones.kroom}><Waves className="ico" /></button>
         <button className="op cut mas" aria-label="Oleada" title="Oleada (O)" aria-pressed={oleada} onClick={acciones.oleada}><Swords className="ico" /></button>
-        <span className="cuenta" title="Targets fijados y pedazos en cubierta"><Crosshair className="ico" />{targets}<i>/</i>{piezas}</span>
+        <span className="cuenta" title="Piezas marcadas y pedazos en cubierta"><Crosshair className="ico" />{targets}<i>/</i>{piezas}</span>
         <button className="icono" aria-label="Restaurar" title="Restaurar (R)" onClick={acciones.restaura}><RotateCcw className="ico" /></button>
       </div>
     </div>
@@ -64,7 +64,7 @@ export default function App() {
     setTutorial(conCamara && !tutorialHecho());
     // en pantalla grande el panel abre de una vez; en el teléfono la escena va primero
     setPanel(!conCamara && window.innerWidth >= 1024 ? 'mesa' : null);
-    pushLog(conCamara ? 'Enseña las manos' : 'Abre el Room y arrastra para cortar');
+    pushLog(conCamara ? 'Enseña las manos' : 'Abre el Remolino y arrastra para cortar');
     cargaCatalogo();
   }, []);
 
@@ -120,8 +120,8 @@ export default function App() {
       <div className={`aparato muelle ${running ? '' : 'sola'}`} data-mazo={panel ? 'abierto' : 'cerrado'}>
         <section className="escena" aria-label="Escena 3D"><Scene lugar={lugar} real={real && camara && running} quieto={PRUEBA} /></section>
         <header className="estado">
-          <p className="nombre"><img src="./brand/spatialgineers-logo.png" alt="Spatialgineers" width="28" height="28" />{running && <span aria-label="Ope Ope Room">oPe oPe RooM</span>}</p>
-          <span className={`led ${room ? '' : 'alerta'}`}>{room ? 'Room abierto' : running ? 'Room cerrado' : 'SGX.Spark'}</span>
+          <p className="nombre"><img src="./brand/spatialgineers-logo.png" alt="Spatialgineers" width="28" height="28" />{running && <span aria-label="Mar Revuelto">MaR ReVueLTo</span>}</p>
+          <span className={`led ${room ? '' : 'alerta'}`}>{room ? 'Remolino abierto' : running ? 'Mar en calma' : 'SGX.Spark'}</span>
           <span className="marca">Spatialgineers // SGX.Spark</span>
           <div className="fin">
             {running && camara && <button className="icono" aria-pressed={verCam} aria-label="Ver mi cámara" onClick={() => setVerCam(!verCam)}>{verCam ? <Video className="ico" /> : <VideoOff className="ico" />}</button>}

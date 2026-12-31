@@ -12,6 +12,7 @@ import {
 } from '../core/world.js';
 import { puntero } from './Puntero.jsx';
 import { visor } from './visor.js';
+import { pulso } from './Impacto.jsx';
 import { TIMING } from '../config.js';
 import { tracker } from '../core/handTracker.js';
 import { hud, bus, pushLog } from '../core/store.js';
@@ -153,7 +154,7 @@ export function Controller() {
     hojaViva(R, camera, dt);
 
     // ---- 5. Física + eventos ----
-    stepWorld(world, dt);
+    stepWorld(world, dt * pulso());
     for (const ev of drainEvents(world)) {
       playSfx(ev.type, ev);
       bus.emit(ev);

@@ -37,11 +37,11 @@ function Cursor({ side, color }) {
     ring.current.rotation.z += dt * (pinching ? 6 : 1.5);
     core.current.scale.setScalar(pinching ? 1.4 : 1);
 
-    // Arco de carga: Room (cian), cerrar (rojo), Marea Alta (amarillo), Centella (verde).
+    // Arco de carga: Remolino (cian), cerrar (rojo), Marea Alta (amarillo), Candela (naranja).
     const c = h.charge;
     charge.current.visible = c > 0;
     chargeGeo.setDrawRange(0, Math.floor(c * SEGMENTS) * 6);
-    chargeMat.current.color.set({ collapse: BRAND.HEART, kroom: BRAND.YELLOW, gamma: '#7dffb8' }[h.chargeKind] ?? BRAND.ROOM);
+    chargeMat.current.color.set({ collapse: BRAND.HEART, kroom: BRAND.YELLOW, gamma: '#ff8a2a' }[h.chargeKind] ?? BRAND.ROOM);
   });
 
   return (

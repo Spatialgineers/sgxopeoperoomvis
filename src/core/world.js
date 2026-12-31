@@ -27,7 +27,7 @@ function makeFruit(def) {
     spin: 0.12 + Math.random() * 0.08,
     planes: [], // planos de corte en espacio LOCAL (se conserva el lado positivo)
     heartless: false,
-    quemada: false, // Centella: por fuera intacta, por dentro ya no hay nada
+    quemada: false, // Candela: por fuera intacta, por dentro ya no hay nada
     gammaAt: -Infinity,
     scanAt: -Infinity,
     tesoro: Math.random() < 0.28, // solo Catalejo lo enseña; cortarla paga triple
@@ -172,7 +172,7 @@ export function openRoom(world, fromPos) {
   const far = Math.max(...world.entities.map((e) => e.pos.distanceTo(r.center) + e.size));
   r.radius = THREE.MathUtils.clamp(far + ROOM.padding, ROOM.minRadius, ROOM.maxRadius);
   emit(world, 'room-open', { pos: r.origin.clone() });
-  return { ok: true, log: 'ROOM abierto: aquí mandas tú' };
+  return { ok: true, log: 'Remolino abierto: aquí mandas tú' };
 }
 
 export function collapseRoom(world) {
@@ -184,38 +184,38 @@ export function collapseRoom(world) {
   world.targets = [];
   world.tact = null;
   emit(world, 'room-collapse');
-  return { ok: true, log: 'ROOM cerrado' };
+  return { ok: true, log: 'Remolino cerrado' };
 }
 
 // ---------- MAREA ALTA (kroom) ----------
 /** El despertar. Con él la mano derecha es la hoja: moverla rápido corta. */
 export function toggleKroom(world) {
-  if (!world.room.active) return fail(world, 'Marea Alta necesita un ROOM abierto');
+  if (!world.room.active) return fail(world, 'Marea Alta necesita el Remolino abierto');
   world.room.kroom = !world.room.kroom;
   emit(world, world.room.kroom ? 'kroom' : 'kroom-fin', { pos: world.room.center.clone() });
-  return { ok: true, log: world.room.kroom ? 'MAREA ALTA: la hoja despertó' : 'La hoja descansa' };
+  return { ok: true, log: world.room.kroom ? 'Marea Alta: la hoja despertó' : 'La hoja descansa' };
 }
 
 // ---------- CATALEJO (scan) ----------
 /** Enseña por tres segundos y medio lo que cada pieza lleva por dentro: su corazón y si esconde tesoro. */
 export const SCAN_S = 3.5;
 export function scan(world) {
-  if (!world.room.active) return fail(world, 'Catalejo necesita un ROOM abierto');
+  if (!world.room.active) return fail(world, 'El Catalejo necesita el Remolino abierto');
   const P = world.entities.filter((e) => e.kind === 'fruit' && insideRoom(world, e.pos));
   if (!P.length) return fail(world, 'No hay nada que mirar');
   P.forEach((e) => { e.scanAt = world.time; });
   const n = new Set(P.filter((e) => e.tesoro).map((e) => e.lineage)).size;
   emit(world, 'scan', { pos: world.room.center.clone(), radio: world.room.radius });
-  return { ok: true, log: n ? `CATALEJO: ${n === 1 ? 'una esconde' : `${n} esconden`} tesoro. Córtala y paga triple` : 'CATALEJO: aquí no hay tesoro' };
+  return { ok: true, log: n ? `Catalejo: ${n === 1 ? 'una esconde' : `${n} esconden`} tesoro. Córtala y paga triple` : 'Catalejo: aquí no hay tesoro' };
 }
 
-// ---------- CENTELLA (gammaKnife) ----------
+// ---------- CANDELA (gammaKnife) ----------
 /** Quema por dentro sin abrir por fuera. El corazón no vuelve hasta restaurar. */
 export function gammaKnife(world) {
-  if (!world.room.active) return fail(world, 'Centella necesita un ROOM abierto');
+  if (!world.room.active) return fail(world, 'Candela necesita el Remolino abierto');
   const { inside, outside } = inRoomTargets(world);
   const L = new Set(inside.filter((e) => e.kind === 'fruit' && !e.quemada).map((e) => e.lineage));
-  if (!L.size) return fail(world, outside ? 'Los targets están fuera del ROOM' : inside.length ? 'Por dentro ya no queda nada' : 'Fija un target primero');
+  if (!L.size) return fail(world, outside ? 'Lo que marcaste está fuera del Remolino' : inside.length ? 'Por dentro ya no queda nada' : 'Marca una pieza primero');
   for (const lin of L) {
     for (const e of piecesOf(world, lin)) { e.quemada = true; e.gammaAt = world.time; e.heartless = false; }
     const h = heartOf(world, lin);
@@ -224,7 +224,7 @@ export function gammaKnife(world) {
   }
   paga(world, 400 * L.size);
   bump(world);
-  return { ok: true, log: `CENTELLA: ${L.size === 1 ? 'intacta por fuera' : `${L.size} intactas por fuera`}` };
+  return { ok: true, log: `Candela: ${L.size === 1 ? 'intacta por fuera' : `${L.size} intactas por fuera`}` };
 }
 
 // ---------- RECOMPENSA ----------
@@ -344,8 +344,8 @@ function corta(world, piezas, normal, punto) {
   pagaTajo(world, piezas);
   const k = piezas.length, kroom = world.room.kroom;
   if (world.oleada) world.oleada.cortadas += k;
-  const nombre = kroom ? (k > 1 ? 'Tajo de Marea' : 'Tajo Dorado') : k > 2 ? 'Tajo Redondo' : 'Amputate';
-  emit(world, 'tajo', { pos: piezas[0].pos.clone(), normal: n.clone(), size: Math.max(...piezas.map((e) => e.size)), nombre, kroom, combo: world.combo });
+  const nombre = kroom ? (k > 1 ? 'Tajo de Marea' : 'Tajo Dorado') : k > 2 ? 'Tajo Redondo' : 'Tajo';
+  emit(world, 'tajo', { pos: piezas[0].pos.clone(), normal: n.clone(), size: Math.max(...piezas.map((e) => e.size)), nombre, kroom, k, oleada: !!world.oleada, combo: world.combo });
   bump(world);
   return { ok: true, log: `${nombre}: ${k > 1 ? `${k} de un tajo` : `${label(piezas[0])}, corte limpio`}${world.combo > 1 ? ` · combo x${world.combo}` : ''}` };
 }
@@ -355,11 +355,11 @@ const lleno = (world, k) => world.entities.length + k > MAX_PEDAZOS;
 
 /** Corta cada target por el centro. `normal` en espacio mundo. */
 export function amputate(world, normal) {
-  if (!world.room.active) return fail(world, 'Amputate necesita un ROOM abierto');
+  if (!world.room.active) return fail(world, 'El Tajo necesita el Remolino abierto');
   const { inside, outside } = inRoomTargets(world);
   const P = inside.filter(seCorta);
   if (!P.length) {
-    return fail(world, outside ? 'Los targets están fuera del ROOM' : inside.length ? 'Ya no da para más cortes' : 'Fija un target primero');
+    return fail(world, outside ? 'Lo que marcaste está fuera del Remolino' : inside.length ? 'Ya no da para más cortes' : 'Marca una pieza primero');
   }
   if (lleno(world, P.length)) return fail(world, 'La mesa está llena de pedazos: restaura');
   return corta(world, P, normal);
@@ -397,9 +397,9 @@ const heartOf = (world, lineage) => world.entities.find((x) => x.kind === 'heart
 
 /** Extrae el corazón de cada fruta fijada, o lo devuelve si ya está fuera. */
 export function mes(world, towardViewer) {
-  if (!world.room.active) return fail(world, 'Mes necesita un ROOM abierto');
+  if (!world.room.active) return fail(world, 'Corazonada necesita el Remolino abierto');
   const { inside, outside } = inRoomTargets(world);
-  if (!inside.length) return fail(world, outside ? 'Los targets están fuera del ROOM' : 'Fija un target primero');
+  if (!inside.length) return fail(world, outside ? 'Lo que marcaste está fuera del Remolino' : 'Marca una pieza primero');
 
   // Una entrada por fruta: el pedazo fijado (o null si lo fijado es el corazón mismo).
   const lineages = new Map();
@@ -445,8 +445,8 @@ export function mes(world, towardViewer) {
   }
   if (!extracted && !returned) return fail(world, 'Ya no le queda corazón');
   bump(world);
-  if (extracted && returned) return { ok: true, log: `MES: ${extracted} extraído(s), ${returned} devuelto(s)` };
-  return { ok: true, log: extracted ? `MES: ${extracted === 1 ? 'corazón extraído' : `${extracted} corazones extraídos`}` : 'MES: corazón devuelto' };
+  if (extracted && returned) return { ok: true, log: `Corazonada: ${extracted} afuera, ${returned} de vuelta` };
+  return { ok: true, log: extracted ? `Corazonada: ${extracted === 1 ? 'el corazón, afuera' : `${extracted} corazones afuera`}` : 'Corazonada: el corazón volvió a su sitio' };
 }
 
 // ---------- SHAMBLES ----------
@@ -454,9 +454,9 @@ export function mes(world, towardViewer) {
  * 2+ targets: rotan posiciones. 1 target: cambia de lugar con `anchor` (tu mano).
  */
 export function shambles(world, anchor) {
-  if (!world.room.active) return fail(world, 'Shambles necesita un ROOM abierto');
+  if (!world.room.active) return fail(world, 'El Revolú necesita el Remolino abierto');
   const { inside, outside } = inRoomTargets(world);
-  if (!inside.length) return fail(world, outside ? 'Los targets están fuera del ROOM' : 'Fija 1 o más targets primero');
+  if (!inside.length) return fail(world, outside ? 'Lo que marcaste está fuera del Remolino' : 'Marca una pieza o más primero');
 
   const before = inside.map((e) => e.pos.clone());
   if (inside.length === 1) {
@@ -477,14 +477,14 @@ export function shambles(world, anchor) {
 
 // ---------- TAKT (telequinesis) ----------
 export function tactGrab(world, id, cursor, via = 'mano') {
-  if (!world.room.active) return fail(world, 'Takt necesita un ROOM abierto');
+  if (!world.room.active) return fail(world, 'La Resaca necesita el Remolino abierto');
   const e = byId(world, id);
   if (!e) return { ok: false };
-  if (!insideRoom(world, e.pos)) return fail(world, `${label(e)} está fuera del ROOM`);
+  if (!insideRoom(world, e.pos)) return fail(world, `${label(e)} está fuera del Remolino`);
   e.goto = null;
   world.tact = { id, via, offset: e.pos.clone().sub(cursor), last: cursor.clone(), vel: new THREE.Vector3() };
   emit(world, 'tact-grab', { id, pos: e.pos.clone() });
-  return { ok: true, log: `TAKT: ${label(e)}` };
+  return { ok: true, log: `Resaca: ${label(e)}` };
 }
 
 export function tactMove(world, cursor, dt) {
