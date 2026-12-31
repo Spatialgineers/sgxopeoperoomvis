@@ -44,8 +44,9 @@ const fragment = /* glsl */ `
     // Banda de escaneo que recorre el domo de arriba a abajo.
     float band = 1.0 - smoothstep(0.0, 0.05, abs(p.y - (1.0 - fract(uTime * 0.18) * 2.0)));
     // Brillo extra cuando se acaba de abrir (uPulse 1 → 0).
-    float a = (0.035 + rim * 0.55 + grid * 0.05 + band * 0.12 + uPulse * 0.25) * uOpacity;
-    vec3 col = uColor * (0.55 + rim * 1.8 + band * 0.8 + uPulse * 1.5);
+    float borde = smoothstep(0.3, 0.42, rim); // orilla de dibujo: un escalón limpio
+    float a = (0.012 + rim * 0.22 + borde * 0.3 + grid * 0.07 + band * 0.16 + uPulse * 0.25) * uOpacity;
+    vec3 col = mix(uColor, vec3(1.0), clamp(borde * 0.12 + band * 0.3 + uPulse * 0.4, 0.0, 1.0));
     gl_FragColor = vec4(col, a);
   }
 `;
@@ -69,11 +70,14 @@ export function RoomDome() {
     uPulse: { value: 0 },
   }), []);
   const pos = useMemo(() => new THREE.Vector3(), []);
+  const color = useMemo(() => new THREE.Color(), []);
 
   useFrame(() => {
     const r = world.room;
     const t = world.time;
     uniforms.uTime.value = t;
+    uniforms.uColor.value.lerp(color.set(r.kroom ? BRAND.YELLOW : '#19b9ff'), 0.12);
+    ring.current.material.color.copy(uniforms.uColor.value);
 
     let k; // 0 = cerrado, 1 = abierto
     if (r.active) {
@@ -114,13 +118,12 @@ export function RoomDome() {
           transparent
           depthWrite={false}
           side={THREE.DoubleSide}
-          blending={THREE.AdditiveBlending}
           toneMapped={false}
         />
       </mesh>
       <mesh ref={ring} rotation-x={-Math.PI / 2} visible={false}>
         <ringGeometry args={[0.97, 1, 128]} />
-        <meshBasicMaterial color={BRAND.ROOM} transparent toneMapped={false} blending={THREE.AdditiveBlending} depthWrite={false} />
+        <meshBasicMaterial color={BRAND.ROOM} transparent toneMapped={false} depthWrite={false} />
       </mesh>
     </group>
   );

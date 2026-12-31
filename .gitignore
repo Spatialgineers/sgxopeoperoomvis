@@ -5,3 +5,4 @@ dist/
 dist-uno/
 # AI Studio instala con package.json; el candado no se sube (skill sgx-aistudio-pipeline)
 package-lock.json
+piezas-piratas/

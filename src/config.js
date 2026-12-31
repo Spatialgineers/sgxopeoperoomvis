@@ -24,8 +24,6 @@ export const FRUITS = [
   { id: 'op-mera', name: 'Mera Mera no Mi', grupo: 'Frutas del diablo', url: `${base}modelos/mera.glb`, foto: `${base}mini/op-mera.webp`, color: '#ff6a00', size: 1.9 },
 ];
 
-export const MACHETE = 'https://almacen.spatialgineers.com/pieza/machete.glb'; // la Kikoku de un Law jíbaro
-
 export const MEDIAPIPE = {
   // __MEDIAPIPE_VERSION__ lo inyecta vite.config.js desde node_modules.
   wasmBase: `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${__MEDIAPIPE_VERSION__}/wasm`,
@@ -48,6 +46,9 @@ export const GESTURE = {
 export const TIMING = {
   roomChargeMs: 450,    // sostener palma abajo para abrir ROOM
   collapseMs: 1200,     // sostener puño para colapsar ROOM
+  kroomMs: 700,         // palma arriba, sostener: Marea Alta
+  gammaMs: 800,         // puño derecho, sostener: Centella
+  hojaVel: 13,          // Marea Alta: unidades por segundo para que mover la mano sea un tajo
 };
 
 export const ROOM = {

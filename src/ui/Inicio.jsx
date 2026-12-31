@@ -8,21 +8,20 @@ export function Inicio({ phase, status, error, onCamara, onSin }) {
   return (
     <div className="inicio">
       <div className="titulo">
-        <span lang="ja" aria-hidden="true">オペオペの実</span>
         {/* en Cromo la mayúscula y la minúscula son dos dibujos: la «o» chica es la que se lee como O */}
         <h1 aria-label="Ope Ope Room">oPe oPe<br />RooM</h1>
-        <b>Edición jíbara</b>
+        <b>Edición pirata</b>
       </div>
       <div className="entrada cut">
-        <p>Abre un Room con la palma de la mano y mete el machete: caretas, cemíes, casas criollas y frutas del diablo. Todo se corta y nada se muere.</p>
+        <p>Abre un Room en plena cubierta y corta el botín con las manos: cofres, cañones, barcos enteros. Nada se rompe de verdad, pero tu recompensa sube.</p>
         {error && <div className="aviso-mal" role="alert">{error}</div>}
         <div className="botones">
-          <button className="acc cut" onClick={onCamara} disabled={carga}><Camera className="ico" />{carga ? 'Preparando el batey…' : error ? 'Tratar otra vez' : 'Entrar con las manos'}</button>
+          <button className="acc cut" onClick={onCamara} disabled={carga}><Camera className="ico" />{carga ? 'Izando velas…' : error ? 'Tratar otra vez' : 'Entrar con las manos'}</button>
           <button className="sec cut" onClick={onSin} disabled={carga}><MousePointer2 className="ico" />Sin cámara</button>
         </div>
         <p className="chico">{carga ? `Cámara ${ESTADO[status.camera]} · modelo de manos ${ESTADO[status.model]}` : 'Tu cámara se procesa en este equipo. No se graba ni se envía.'}</p>
       </div>
-      <p className="credito">Proyecto de fans de Spatialgineers. One Piece © Eiichiro Oda / Shueisha, Toei Animation.</p>
+      <p className="credito">Mundo y piezas originales de Spatialgineers. Proyecto de fans, sin relación con One Piece (© Eiichiro Oda / Shueisha, Toei Animation).</p>
     </div>
   );
 }

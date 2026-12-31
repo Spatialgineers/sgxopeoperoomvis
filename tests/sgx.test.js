@@ -5,6 +5,7 @@ import path from 'node:path';
 import { MISIONES, miraMisiones } from '../src/pase/misiones.js';
 import { ESTANTE, arma, armaEstante, busca } from '../almacen/indice.mjs';
 import { planea } from '../herramientas/sube_estante.mjs';
+import { PIRATAS } from '../src/piezas/piratas.js';
 import { MESAS } from '../src/almacen/mesas.js';
 
 describe('misiones del SGX Pass', () => {
@@ -25,7 +26,7 @@ describe('misiones del SGX Pass', () => {
   });
   it('every mission can be earned', () => {
     const p = {};
-    expect(corre([{ type: 'room-open' }, ...[1, 1, 1].map((t) => ({ type: 'cut', t, def: def('a-pilon') })), { type: 'heart-return' }, { type: 'shambles', to: [p, p, p] }, { type: 'tutorial-fin' }]).sort()).toEqual(MISIONES.map((m) => m.id).sort());
+    expect(corre([{ type: 'room-open' }, ...[1, 1, 1].map((t) => ({ type: 'cut', t, def: def('a-pilon') })), { type: 'heart-return' }, { type: 'shambles', to: [p, p, p] }, { type: 'cut', t: 9, def: def('pi-cofre'), tesoro: true }, { type: 'oleada-fin', cortadas: 20 }, { type: 'tutorial-fin' }]).sort()).toEqual(MISIONES.map((m) => m.id).sort());
   });
 });
 
@@ -34,7 +35,7 @@ describe('el Almacén', () => {
   const L = arma({ ...copia, sinPieza: /\bni[nñ][oa]s?\b/i });
   it('every ready-made table exists in the catalog', () => {
     const ids = new Set(L.map((p) => p.id));
-    const faltan = MESAS.flatMap((m) => m.piezas.map(([id]) => id)).filter((id) => id.startsWith('a-') && !ids.has(id));
+    const faltan = MESAS.flatMap((m) => m.piezas.map(([id]) => id)).filter((id) => (id.startsWith('a-') && !ids.has(id)) || (id.startsWith('pi-') && !PIRATAS[id]));
     expect(faltan).toEqual([]);
   });
   it('children are never on the menu', () => { expect(L.filter((p) => /\bni[nñ][oa]s?\b/i.test(p.nombre))).toEqual([]); });

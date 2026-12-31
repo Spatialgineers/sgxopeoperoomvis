@@ -7,6 +7,9 @@ import { useFrame } from '@react-three/fiber';
 import { Billboard, useGLTF, useTexture } from '@react-three/drei';
 import { clone as clonaEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { BRAND } from '../config.js';
+import { PIRATAS } from '../piezas/piratas.js';
+import { aToon } from './toon.js';
+import { SCAN_S } from '../core/world.js';
 import { world } from '../core/instance.js';
 
 
@@ -43,21 +46,10 @@ function placaDe(tex) {
   return g;
 }
 
-/** El filo del corte: todo material, hueco o macizo, se enciende justo donde pasó la hoja. */
-function enciendeFilo(m, color) {
-  const filo = { value: new THREE.Color(color).multiplyScalar(2.2) };
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.uFilo = filo;
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uFilo;')
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        float filo = 1e3;
-        #if NUM_CLIPPING_PLANES > 0
-          for ( int i = 0; i < NUM_CLIPPING_PLANES; i ++ ) filo = min( filo, clippingPlanes[ i ].w - dot( vClipPosition, clippingPlanes[ i ].xyz ) );
-        #endif`)
-      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb += uFilo * smoothstep( 0.09, 0.0, filo );');
-  };
-  m.customProgramCacheKey = () => 'filo';
+const hechas = new Map(); // las piezas piratas se hacen en código, una vez
+function plantillaHecha(id) {
+  if (!hechas.has(id)) hechas.set(id, normalizeTemplate(PIRATAS[id].crea()));
+  return hechas.get(id);
 }
 
 let fallbackTemplate = null;
@@ -96,13 +88,15 @@ const hueca = (m) => m.userData.doble || m.alphaTest > 0 || m.transparent; // ho
 function FruitBody({ template, entity, planes }) {
   const { color, heartless, size } = entity;
   const cortada = planes.length > 0;
+  const visto = useRef(0);
 
   const outer = useMemo(() => {
     const s = clonaEsqueleto(template);
     s.traverse((c) => {
       if (!c.isMesh) return;
       // Material propio por pedazo: los cortes de una pieza no afectan a las demás.
-      const M = lista(c.material).map((m) => { const k = m.clone(); k.userData.doble = m.side === THREE.DoubleSide; enciendeFilo(k, color); return k; });
+      const M = lista(c.material).map((m) => aToon(m, color));
+      c.castShadow = true;
       c.material = Array.isArray(c.material) ? M : M[0];
       if (c.userData.tint) c.material.color.set(color);
       c.userData.baseMaterial = c.material;
@@ -152,10 +146,18 @@ function FruitBody({ template, entity, planes }) {
     });
   }, [outer, inner, ghost, planes, heartless]);
 
+  // Centella: destello por dentro y después, carbón con las orillas ardiendo
+  useFrame(() => {
+    const v = entity.quemada ? Math.min(1, (world.time - entity.gammaAt) / 0.5) + 1.6 * Math.exp(-(world.time - entity.gammaAt) * 4) : 0;
+    if (v === visto.current) return;
+    visto.current = v;
+    outer.traverse((c) => { if (c.isMesh) lista(c.userData.baseMaterial).forEach((m) => { if (m.userData.u) m.userData.u.uGamma.value = v; }); });
+  });
+
   return (
     <group scale={size}>
       <primitive object={outer} />
-      {cortada && !heartless && <primitive object={inner} />}
+      {cortada && !heartless && !entity.quemada && <primitive object={inner} />}
     </group>
   );
 }
@@ -164,6 +166,8 @@ function GlbFruit(props) {
   const { scene } = useGLTF(props.entity.fruit.url);
   return <FruitBody {...props} template={normalizeTemplate(scene)} />;
 }
+
+const HechaFruit = (props) => <FruitBody {...props} template={plantillaHecha(props.entity.fruit.hecha)} />;
 
 function PlacaFruit(props) {
   const tex = useTexture(props.entity.fruit.url);
@@ -265,6 +269,32 @@ function Reticle({ entity }) {
   );
 }
 
+// ---------- Catalejo: lo de adentro, por encima de todo ----------
+function Radiografia({ entity }) {
+  const g = useRef(), h = useRef();
+  useFrame(() => {
+    const t = world.time - entity.scanAt, v = t < SCAN_S;
+    g.current.visible = v;
+    if (!v) return;
+    const a = Math.min(1, t / 0.25, (SCAN_S - t) / 0.4);
+    g.current.scale.setScalar(entity.size * a);
+    g.current.children.forEach((c) => { if (c.material) c.material.opacity = 0.9 * a; });
+    h.current.visible = !entity.heartless && !entity.quemada;
+    h.current.scale.setScalar(0.34 + 0.05 * Math.sin(world.time * 9));
+  });
+  const X = { transparent: true, depthTest: false, depthWrite: false, toneMapped: false };
+  return (
+    <Billboard>
+      <group ref={g} visible={false} renderOrder={22}>
+        <mesh ref={h} geometry={heartGeometry}><meshBasicMaterial color={BRAND.HEART} {...X} /></mesh>
+        <mesh><ringGeometry args={[1.02, 1.06, 6]} /><meshBasicMaterial color={entity.tesoro ? BRAND.YELLOW : BRAND.CYAN} {...X} /></mesh>
+        {entity.tesoro && <mesh position={[0.72, 0.72, 0]}><circleGeometry args={[0.24, 6]} /><meshBasicMaterial color={BRAND.YELLOW} {...X} /></mesh>}
+        {entity.tesoro && <mesh position={[0.72, 0.72, 0.01]} rotation-z={0.6}><planeGeometry args={[0.1, 0.3]} /><meshBasicMaterial color="#6b4a00" {...X} /></mesh>}
+      </group>
+    </Billboard>
+  );
+}
+
 // ---------- Entidad genérica ----------
 function Entity({ entity }) {
   const group = useRef();
@@ -290,13 +320,14 @@ function Entity({ entity }) {
         ) : (
           <FruitBoundary fallback={fallback}>
             <Suspense fallback={<LoadingFruit entity={entity} />}>
-              {entity.fruit.tipo === 'imagen' ? <PlacaFruit entity={entity} planes={worldPlanes} /> : <GlbFruit entity={entity} planes={worldPlanes} />}
+              {entity.fruit.hecha ? <HechaFruit entity={entity} planes={worldPlanes} /> : entity.fruit.tipo === 'imagen' ? <PlacaFruit entity={entity} planes={worldPlanes} /> : <GlbFruit entity={entity} planes={worldPlanes} />}
             </Suspense>
           </FruitBoundary>
         )}
       </group>
       <PositionFollower entity={entity}>
         <Reticle entity={entity} />
+        {entity.kind === 'fruit' && <Radiografia entity={entity} />}
       </PositionFollower>
     </group>
   );

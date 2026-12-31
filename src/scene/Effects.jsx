@@ -5,8 +5,8 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { useGLTF } from '@react-three/drei';
-import { BRAND, MACHETE } from '../config.js';
+import { BRAND } from '../config.js';
+import { nuevaHoja } from './Hoja.jsx';
 import { bus } from '../core/store.js';
 import { world } from '../core/instance.js';
 
@@ -76,10 +76,9 @@ function WireBurst({ fx, done }) {
   );
 }
 
-// El machete del Almacén cruza la escena por donde fue el corte, con su estela.
-function Machete({ fx, done }) {
-  const { scene } = useGLTF(MACHETE);
-  const hoja = useMemo(() => scene.clone(true), [scene]);
+// La Centella cruza la escena por donde fue el corte, con su estela.
+function Hoja({ fx, done }) {
+  const hoja = useMemo(() => nuevaHoja(), []);
   const ref = useRef(), estela = useRef();
   useLifetime(fx, 0.38, done, (p, { camera }) => {
     const vista = camera.getWorldDirection(new THREE.Vector3());
@@ -97,21 +96,41 @@ function Machete({ fx, done }) {
     const m = new THREE.Matrix4().makeBasis(dir, arriba, vista.clone().negate());
     estela.current.quaternion.setFromRotationMatrix(m);
     estela.current.position.copy(fx.pos).addScaledVector(dir, (e - 1) * L * 0.5).addScaledVector(vista, -fx.size * 1.3);
-    estela.current.scale.set(L * (0.3 + e), 0.16 * (1 - p), 1);
+    estela.current.scale.set(L * (0.3 + e), (fx.kroom ? 0.5 : 0.24) * (1 - p), 1);
     estela.current.material.opacity = 1 - p;
   });
   return (
     <>
-      <group ref={ref} visible={false}><primitive object={hoja} scale={fx.size * 2.7} position-y={-fx.size * 0.5} /></group>
+      <group ref={ref} visible={false}><primitive object={hoja} scale={fx.size * (fx.kroom ? 1.05 : 0.8)} position-y={-fx.size * 1.2} /></group>
       <mesh ref={estela} renderOrder={18}>
         <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial color={BRAND.YELLOW} transparent toneMapped={false} depthTest={false} depthWrite={false} blending={THREE.AdditiveBlending} side={THREE.DoubleSide} />
+        <meshBasicMaterial color={fx.kroom ? BRAND.YELLOW : '#eafcff'} transparent toneMapped={false} depthTest={false} depthWrite={false} blending={THREE.AdditiveBlending} side={THREE.DoubleSide} />
       </mesh>
     </>
   );
 }
 
-const KINDS = { machete: Machete, cut: CutFlash, shock: Shock, burst: WireBurst };
+// Doblones que saltan de lo que se corta: caen y se apagan.
+const monedaGeo = new THREE.CylinderGeometry(0.17, 0.17, 0.05, 14), monedaMat = new THREE.MeshToonMaterial({ color: '#ffc928' });
+function Doblones({ fx, done }) {
+  const ref = useRef(), o = useMemo(() => new THREE.Object3D(), []);
+  const V = useMemo(() => Array.from({ length: fx.n }, () => [(Math.random() - 0.5) * 9, 4 + Math.random() * 6, (Math.random() - 0.5) * 7, Math.random() * 9]), [fx.n]);
+  useLifetime(fx, 1.1, done, (p) => {
+    const t = p * 1.1;
+    V.forEach(([x, y, z, g], i) => { o.position.set(fx.pos.x + x * t, fx.pos.y + y * t - 9 * t * t, fx.pos.z + z * t); o.rotation.set(g + t * 11, g, t * 7); o.scale.setScalar(p > 0.8 ? (1 - p) * 5 : 1); o.updateMatrix(); ref.current.setMatrixAt(i, o.matrix); });
+    ref.current.instanceMatrix.needsUpdate = true;
+  });
+  return <instancedMesh ref={ref} args={[monedaGeo, monedaMat, fx.n]} frustumCulled={false} />;
+}
+
+// La cortina del Catalejo: un aro que barre el Room de abajo a arriba.
+function Barrida({ fx, done }) {
+  const ref = useRef();
+  useLifetime(fx, 0.9, done, (p) => { const y = -1 + 2 * p; ref.current.position.set(fx.pos.x, fx.pos.y + y * fx.size, fx.pos.z); ref.current.scale.setScalar(fx.size * Math.sqrt(Math.max(0.001, 1 - y * y))); ref.current.material.opacity = 0.9 * (1 - p * 0.6); });
+  return <mesh ref={ref} rotation-x={Math.PI / 2}><torusGeometry args={[1, 0.008, 8, 90]} /><meshBasicMaterial color={BRAND.CYAN} transparent toneMapped={false} depthWrite={false} /></mesh>;
+}
+
+const KINDS = { hoja: Hoja, doblones: Doblones, barrida: Barrida, cut: CutFlash, shock: Shock, burst: WireBurst };
 
 function toFx(ev) {
   const base = { t: world.time };
@@ -119,7 +138,13 @@ function toFx(ev) {
     case 'cut':
       return [{ ...base, kind: 'cut', pos: ev.pos, normal: ev.normal, size: ev.size }];
     case 'tajo':
-      return [{ ...base, kind: 'machete', pos: ev.pos, normal: ev.normal, size: Math.max(1.2, ev.size) }];
+      return [{ ...base, kind: 'hoja', pos: ev.pos, normal: ev.normal, size: Math.max(1.2, ev.size), kroom: ev.kroom }, ...(ev.nombre ? [{ ...base, kind: 'doblones', pos: ev.pos, n: ev.combo > 3 ? 14 : 8 }] : [])];
+    case 'scan':
+      return [{ ...base, kind: 'barrida', pos: ev.pos, size: ev.radio }];
+    case 'gamma':
+      return [{ ...base, kind: 'shock', pos: ev.pos, color: '#7dffb8', from: 0.2, to: 4.5, dur: 0.55, alpha: 1 }, { ...base, kind: 'burst', pos: ev.pos, color: '#7dffb8', size: 1.3 }];
+    case 'kroom':
+      return [{ ...base, kind: 'shock', pos: ev.pos, color: BRAND.YELLOW, from: 1, to: 16, dur: 0.8, alpha: 1 }];
     case 'llega':
       return [{ ...base, kind: 'shock', pos: ev.pos, color: ev.color, from: 0.4, to: 2.6, dur: 0.5, alpha: 0.8 }];
     case 'room-open':

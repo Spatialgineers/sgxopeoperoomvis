@@ -28,6 +28,10 @@ function createStore(initial) {
 
 export const hud = createStore({
   roomActive: false,
+  kroom: false,
+  oleada: -1, // segundos que quedan; -1: no hay
+  recompensa: 0,
+  combo: 0,
   targets: 0,
   tact: false,
   piezas: 3,

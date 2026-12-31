@@ -8,6 +8,7 @@ import { HandGesture, OneEuro, toUserSpace, handFromLabel } from '../core/gestur
 import {
   openRoom, collapseRoom, toggleTarget, amputate, mes, shambles,
   tactGrab, tactMove, tactRelease, stepWorld, drainEvents,
+  toggleKroom, scan, gammaKnife, slash,
 } from '../core/world.js';
 import { puntero } from './Puntero.jsx';
 import { visor } from './visor.js';
@@ -28,7 +29,7 @@ function makeHandState(hand) {
     ndc: new THREE.Vector2(),
     pos: new THREE.Vector3(),
     charge: 0,
-    chargeKind: null, // 'room' | 'collapse'
+    chargeKind: null, // 'room' | 'collapse' | 'kroom' | 'gamma'
     chargeSince: null,
   };
 }
@@ -146,13 +147,15 @@ export function Controller() {
     world.hoverId = world.tact?.id ?? (R.present ? pickNearest(R.ndc, camera, aspect) : puntero.sobre);
     if (world.tact) tactMove(world, world.tact.via === 'puntero' ? puntero.pos : R.pos, dt);
 
-    // ---- 4. Cargas sostenidas (mano izquierda) ----
+    // ---- 4. Cargas sostenidas y la hoja de Marea Alta ----
     updateCharge(L, now);
+    updateCharge(R, now);
+    hojaViva(R, camera, dt);
 
     // ---- 5. Física + eventos ----
     stepWorld(world, dt);
     for (const ev of drainEvents(world)) {
-      playSfx(ev.type);
+      playSfx(ev.type, ev);
       bus.emit(ev);
     }
 
@@ -160,6 +163,10 @@ export function Controller() {
       lastHud.current = now;
       hud.set({
         roomActive: world.room.active,
+        kroom: world.room.kroom,
+        oleada: world.oleada ? Math.max(0, Math.ceil(world.oleada.hasta - world.time)) : -1,
+        recompensa: world.recompensa,
+        combo: world.time <= world.comboHasta ? world.combo : 0,
         targets: world.targets.length,
         tact: !!world.tact,
         piezas: world.entities.length,
@@ -181,6 +188,7 @@ function onPoseChange(h, { entered, exited }, camera) {
     if (exited === 'pinch-index' && world.tact?.via === 'mano') tactRelease(world);
     if (entered === 'pinch-index' && world.hoverId) report(tactGrab(world, world.hoverId, h.pos));
     if (entered === 'pinch-pinky') report(toggleTarget(world, world.hoverId));
+    if (entered === 'victory') report(scan(world));
     return;
   }
 
@@ -201,8 +209,15 @@ function onPoseChange(h, { entered, exited }, camera) {
 function updateCharge(h, now) {
   const g = h.gesture;
   let kind = null;
-  if (h.present && !world.room.active && g.pose === 'open' && g.measure?.palmDown) kind = 'room';
-  else if (h.present && world.room.active && g.pose === 'fist') kind = 'collapse';
+  const on = world.room.active;
+  if (!h.present) kind = null;
+  else if (h.hand === 'right') kind = on && g.pose === 'fist' && world.targets.length ? 'gamma' : null;
+  else if (g.pose === 'open' && !on && g.measure?.palmDown) kind = 'room';
+  else if (g.pose === 'open' && on && g.measure?.palmUp) kind = 'kroom';
+  else if (g.pose === 'fist' && on) kind = 'collapse';
+  // una carga gasta la pose: hay que soltarla para volver a cargar
+  if (h.gastada && h.gastada !== kind) h.gastada = null;
+  if (kind && h.gastada === kind) kind = null;
 
   if (kind !== h.chargeKind) {
     h.chargeKind = kind;
@@ -210,12 +225,32 @@ function updateCharge(h, now) {
   }
   if (!kind) { h.charge = 0; return; }
 
-  const total = kind === 'room' ? TIMING.roomChargeMs : TIMING.collapseMs;
+  const total = { room: TIMING.roomChargeMs, collapse: TIMING.collapseMs, kroom: TIMING.kroomMs, gamma: TIMING.gammaMs }[kind];
   h.charge = Math.min(1, (now - h.chargeSince) / total);
   if (h.charge >= 1) {
-    report(kind === 'room' ? openRoom(world, h.pos) : collapseRoom(world));
+    report({ room: () => openRoom(world, h.pos), collapse: () => collapseRoom(world), kroom: () => toggleKroom(world), gamma: () => gammaKnife(world) }[kind]());
+    h.gastada = kind;
     h.chargeKind = null;
     h.chargeSince = null;
     h.charge = 0;
   }
+}
+
+/** Con Marea Alta la mano derecha es la hoja: moverla rápido corta lo que cruza. */
+const filo = { antes: new THREE.Vector3(), desde: null, estaba: false };
+function hojaViva(h, camera, dt) {
+  const on = h.present && world.room.active && world.room.kroom && !world.tact;
+  const v = on && filo.estaba ? h.pos.distanceTo(filo.antes) / Math.max(dt, 1e-3) : 0;
+  if (v > TIMING.hojaVel) filo.desde ??= filo.antes.clone();
+  // corta al frenar, o antes si el trazo ya va largo
+  if (filo.desde && (v <= TIMING.hojaVel || filo.desde.distanceTo(h.pos) > 11)) {
+    if (on && filo.desde.distanceTo(h.pos) > 2.5) {
+      const vista = camera.getWorldDirection(new THREE.Vector3()); vista.callado = true;
+      const r = slash(world, filo.desde, h.pos.clone(), vista);
+      if (r.ok) report(r);
+    }
+    filo.desde = null;
+  }
+  filo.antes.copy(h.pos);
+  filo.estaba = on;
 }

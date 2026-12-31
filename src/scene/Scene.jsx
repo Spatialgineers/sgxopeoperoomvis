@@ -4,9 +4,8 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, PerformanceMonitor, useGLTF } from '@react-three/drei';
+import { OrbitControls, PerformanceMonitor } from '@react-three/drei';
 import { Bloom, ChromaticAberration, EffectComposer, Vignette } from '@react-three/postprocessing';
-import { MACHETE } from '../config.js';
 import { world } from '../core/instance.js';
 import { bus } from '../core/store.js';
 import { Controller } from './Controller.jsx';
@@ -17,6 +16,8 @@ import { Effects } from './Effects.jsx';
 import { Lugar } from './Lugar.jsx';
 import { Puntero } from './Puntero.jsx';
 import { visor } from './visor.js';
+import { HojaEnMano } from './Hoja.jsx';
+import { Tinta } from './Tinta.jsx';
 
 // Re-renderiza la lista de entidades solo cuando el mundo cambia de estructura.
 function WorldEntities() {
@@ -27,6 +28,7 @@ function WorldEntities() {
 
 // Aberración cromática que "golpea" en cortes y Shambles.
 function PostFX() {
+  const dpr = useThree((s) => s.viewport.dpr);
   const ca = useRef();
   const kick = useRef(0);
   useEffect(() => bus.on((ev) => {
@@ -40,9 +42,10 @@ function PostFX() {
   });
   return (
     <EffectComposer disableNormalPass multisampling={0}>
-      <Bloom luminanceThreshold={0.86} luminanceSmoothing={0.2} intensity={0.55} mipmapBlur />
+      <Tinta grosor={Math.max(0.8, dpr)} />
+      <Bloom luminanceThreshold={0.96} luminanceSmoothing={0.1} intensity={0.4} mipmapBlur />
       <ChromaticAberration ref={ca} offset={new THREE.Vector2(0.0003, 0.0002)} radialModulation={false} />
-      <Vignette eskil={false} offset={0.2} darkness={0.6} />
+      <Vignette eskil={false} offset={0.2} darkness={0.4} />
     </EffectComposer>
   );
 }
@@ -78,12 +81,14 @@ function Encuadre() {
   return null;
 }
 
-export function Scene({ lugar, quieto }) {
+export function Scene({ lugar, real, quieto }) {
   // Si el equipo no da abasto (MediaPipe también usa la GPU), bajamos la resolución.
   const tope = Math.min(window.devicePixelRatio || 1, window.innerWidth < 700 ? 1.25 : 1.75);
   const [dpr, setDpr] = useState(tope);
   return (
     <Canvas
+      shadows={{ type: THREE.PCFShadowMap }}
+      flat
       frameloop={quieto ? 'never' : 'always'}
       dpr={dpr}
       gl={{ localClippingEnabled: true, antialias: false, powerPreference: 'high-performance' }}
@@ -93,9 +98,10 @@ export function Scene({ lugar, quieto }) {
       <Controller />
       <OrbitControls makeDefault enableDamping dampingFactor={0.06} enablePan={false} minDistance={10} maxDistance={64} minPolarAngle={0.9} maxPolarAngle={1.72} minAzimuthAngle={-1.1} maxAzimuthAngle={1.1} target={[0, 0, 0]} />
       <Encuadre />
-      <Lugar id={lugar} />
+      <Lugar id={lugar} real={real} />
       <RoomDome />
       <WorldEntities />
+      <HojaEnMano />
       <HandCursors />
       <Puntero />
       <Effects />
@@ -103,4 +109,3 @@ export function Scene({ lugar, quieto }) {
     </Canvas>
   );
 }
-useGLTF.preload(MACHETE);

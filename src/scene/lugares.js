@@ -1,10 +1,11 @@
-// Los lugares donde pasa todo, armados con piezas del SGX Almacén. El piso está en y = -5; 1 metro ≈ 1 unidad.
-// [id, x, z, giro en grados, escala]
+// Los lugares. `piezas` son del SGX Almacén: [id, x, y, z, giro en grados, escala]. Cubierta y suelo van en y = -5.
 export const LUGARES = [
-  { id: 'campo', nombre: 'El campo', nota: 'Bohío, plátano y cordillera de noche', cielo: ['#04060d', '#0b1d38', '#0c4a63'],
-    piezas: [['bohio-campesino', -12.5, -11, 38, 1.5], ['platano-liviano', -6.6, -9.5, 20, 1.35], ['platano-liviano', 15.5, -9, 200, 1.5], ['flamboyan-liviano', 11.5, -15, 60, 1.15], ['palma-liviana-1', -18, -8, 10, 1.1], ['farol-en-poste', -7.8, -5.2, 60, 1.7], ['farol-en-poste', 8.8, -5.6, -60, 1.7]] },
-  { id: 'barrio', nombre: 'El barrio', nota: 'Casa criolla, dominó y letrero', cielo: ['#07060f', '#1a1836', '#6a3b2a'],
-    piezas: [['criolla-balcon', -12.5, -13, 32, 1.05], ['criolla-dos-aguas', 13, -14, -34, 1.05], ['flamboyan-liviano', 2, -20, 10, 1.1], ['letrero-wepa', 0, -13, 0, 1.6], ['mesa-domino', -9.4, -4.2, 15, 2], ['farol-kerosen-en-poste', 8.6, -5.4, -50, 1.7]] },
-  { id: 'costa', nombre: 'La costa', nota: 'Faro, yola y palmas', cielo: ['#03060d', '#08263d', '#127a84'],
-    piezas: [['faro', 13, -19, -20, 0.95], ['yola', -10.5, -6.5, 35, 1.5], ['palma-liviana-1', -15, -12, 0, 1.2], ['palma-liviana-2', 8.8, -10, 120, 0.95], ['uva-playa-1', -19, -7, 0, 1.4], ['garita', -6, -17, 20, 1.3]] },
+  { id: 'cubierta', nombre: 'Mar abierto', nota: 'La cubierta del barco, a pleno sol', cielo: ['#1467d8', '#38a8f2', '#c9f1ff'], mar: ['#0a5fb4', '#19a9d6'], nubes: '#ffffff', sombra: '#8fc3ee', sol: '#fff2d2', fuerza: 3.3, cielito: '#cfeaff', suelito: '#b98a5c', hemi: 1.7, borde: '#ffffff', posSol: [-14, 22, 16], room: '#1fc8ff',
+    piezas: [['canon', -7.8, -5, -7.2, 200, 1.9], ['canon', 7.6, -5, -7.2, 160, 1.9], ['balas', -5.4, -5, -6.9, 0, 2.6], ['cotorra', 5.2, -1.95, -8.4, 30, 5]] },
+  { id: 'puerto', nombre: 'El puerto', nota: 'Atardecer, faro y barcos fondeados', cielo: ['#3b2a86', '#e8567a', '#ffc26b'], mar: ['#4a2f86', '#ef7f6e'], nubes: '#ffd9b0', sombra: '#c0628f', sol: '#ffc98a', fuerza: 3.1, cielito: '#ffc0c0', suelito: '#7a4a6a', hemi: 1.5, borde: '#ffd9a8', posSol: [16, 12, 10], room: '#5fd8ff',
+    piezas: [['faro', 19, -6.4, -26, -25, 1], ['fragata', -20, -7, -44, 25, 0.75], ['farol-en-poste', -9.5, -5, -6.4, 40, 1.9], ['farol-en-poste', 9.5, -5, -6.4, -40, 1.9], ['yola', -14.5, -7.1, -10, 70, 1.5], ['cajon', 7.2, -5, -6.8, 20, 1.6], ['red-monton', -6.8, -5, -6.8, 0, 1.8]] },
+  { id: 'cueva', nombre: 'La cueva', nota: 'Donde está enterrado el botín', cielo: ['#060a1c', '#0c1c38', '#0e4d5e'], mar: ['#04293f', '#0fa3a3'], nubes: '#24325a', sombra: '#0d1430', sol: '#ffd48a', fuerza: 2.9, cielito: '#7fc4e8', suelito: '#5a3f78', hemi: 1.5, borde: '#59e0ff', posSol: [2, 20, 12], room: '#7fe9ff', oscuro: true,
+    piezas: [['farol', -7.4, -5, -5.6, 0, 3.4], ['farol', 7.8, -5, -5.8, 0, 3.4]] },
+  { id: 'monte', nombre: 'Costa adentro', nota: 'De noche, con cucubanos', cielo: ['#0a1240', '#1f3f8f', '#2fa3b0'], mar: ['#0a2a4f', '#1a7f94'], nubes: '#4f6fb8', sombra: '#22356f', sol: '#dbe8ff', fuerza: 3.4, cielito: '#a9c8ff', suelito: '#3a7a58', hemi: 2, borde: '#a8d8ff', posSol: [-12, 18, 14], room: '#7fe9ff', oscuro: true, cucubanos: true,
+    piezas: [['bohio-campesino', -13, -5, -12, 38, 1.5], ['platano-liviano', -6.8, -5, -10, 20, 1.35], ['farol-en-poste', -8, -5, -5.6, 60, 1.8], ['farol-en-poste', 8.8, -5, -5.8, -60, 1.8]] },
 ];

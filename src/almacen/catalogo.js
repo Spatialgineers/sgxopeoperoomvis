@@ -6,6 +6,7 @@
 import { useSyncExternalStore } from 'react';
 import { CASA, ESTANTE, GRUPO_OP, SISTEMAS, arma, armaEstante, busca, dondeBaja } from '../../almacen/indice.mjs';
 import { FRUITS } from '../config.js';
+import { PIRATAS } from '../piezas/piratas.js';
 
 const SIN_PIEZA = /\bni[nñ][oa]s?\b/i; // los niños del elenco no van en una app de cortar
 let estado = { listo: false, vivo: false, piezas: [], op: 0, falla: '' };
@@ -14,7 +15,11 @@ const pon = (p) => { estado = { ...estado, ...p }; subs.forEach((f) => f()); };
 export const useCatalogo = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => estado);
 
 // Las frutas de la app también salen en el buscador, en su estante.
-const PROPIAS = FRUITS.map((f) => ({ id: f.id, nombre: f.name, grupo: GRUPO_OP, sub: f.grupo, tipo: 'modelo', url: f.url, foto: f.foto, texto: 'fruta del diablo akuma no mi one piece', propia: f }));
+const base = import.meta.env?.BASE_URL ?? './';
+const BOTIN = Object.entries(PIRATAS).map(([id, p]) => ({ id, nombre: p.nombre, grupo: 'Piratas', sub: 'Hechas por SGX', tipo: 'modelo', nota: p.nota, foto: `${base}mini/${id}.webp`, texto: `pirata pirate tesoro treasure barco mar ${p.nota}`, propia: { id, name: p.nombre, grupo: 'Piratas', hecha: id, foto: `${base}mini/${id}.webp`, color: p.color, size: 1.75 } }));
+const PROPIAS = BOTIN.concat(FRUITS.map((f) => ({ id: f.id, nombre: f.name, grupo: GRUPO_OP, sub: f.grupo, tipo: 'modelo', url: f.url, foto: f.foto, texto: 'fruta del diablo akuma no mi one piece', propia: f })));
+/** Una mesa servida → sus piezas. */
+export const mesaDefs = (m) => m.piezas.map(([id, n]) => defDe(id, n)).filter(Boolean);
 
 const json = async (u, ms = 12000) => {
   const r = await fetch(u, { signal: AbortSignal.timeout(ms) });
@@ -36,7 +41,7 @@ let va = null;
 export function cargaCatalogo() {
   va ??= json('./api/almacen').then((j) => j.piezas).catch(directo)
     .then((L) => pon({ listo: true, vivo: true, falla: '', piezas: [...PROPIAS, ...L], op: L.filter((x) => x.grupo === GRUPO_OP).length }))
-    .catch(() => { va = null; pon({ listo: true, falla: 'El Almacén no contestó. Las frutas y tus archivos sí funcionan.', piezas: PROPIAS }); });
+    .catch(() => { va = null; pon({ listo: true, falla: 'El Almacén no contestó. Las piezas piratas y tus archivos sí funcionan.', piezas: PROPIAS }); });
   return va;
 }
 

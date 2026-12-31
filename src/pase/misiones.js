@@ -8,6 +8,8 @@ export const MISIONES = [
   { id: 'un-solo-tajo', xp: 40, es: 'Corta 3 piezas de un solo tajo', en: 'Cut 3 pieces in one stroke', pista: 'Pon varias en la mesa y arrastra largo' },
   { id: 'shambles-triple', xp: 40, es: 'Haz Shambles con 3 targets', en: 'Shambles with 3 targets' },
   { id: 'cirujano', xp: 60, es: 'Termina el tutorial con las manos', en: 'Finish the hands tutorial' },
+  { id: 'pieza-con-tesoro', xp: 40, es: 'Encuentra un tesoro con Catalejo y córtalo', en: 'Find treasure with Catalejo and cut it' },
+  { id: 'oleada-de-veinte', xp: 60, es: 'Corta 20 piezas en una oleada', en: 'Cut 20 pieces in one wave' },
 ];
 
 /** Mira los eventos del mundo y dice qué misión se cumplió. Puro: se prueba sin navegador. */
@@ -16,11 +18,13 @@ export function miraMisiones(logra) {
   return (ev) => {
     if (ev.type === 'room-open') logra('primer-room');
     else if (ev.type === 'cut') {
+      if (ev.tesoro) logra('pieza-con-tesoro');
       if (String(ev.def?.id).startsWith('a-')) logra('corte-criollo');
       tajo = ev.t === tajo.t ? { t: ev.t, n: tajo.n + 1 } : { t: ev.t, n: 1 };
       if (tajo.n >= 3) logra('un-solo-tajo');
     } else if (ev.type === 'heart-return') logra('corazon-de-vuelta');
     else if (ev.type === 'shambles' && ev.to.length >= 3) logra('shambles-triple');
+    else if (ev.type === 'oleada-fin' && ev.cortadas >= 20) logra('oleada-de-veinte');
     else if (ev.type === 'tutorial-fin') logra('cirujano');
   };
 }

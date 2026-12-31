@@ -39,7 +39,7 @@ export function Puntero() {
       if (ev.button !== 0) return;
       if (g) { suelta(); return; } // segundo dedo: es para girar o acercar
       mide(ev);
-      g = { id: busca(), x: ev.clientX, y: ev.clientY, movio: false, pid: ev.pointerId };
+      g = { id: world.oleada ? null : busca(), x: ev.clientX, y: ev.clientY, movio: false, pid: ev.pointerId };
       if (g.id || world.room.active) { if (controls) controls.enabled = false; }
       if (!g.id && world.room.active) puntero.tajo = { a: puntero.pos.clone(), b: puntero.pos.clone() };
     };
@@ -52,6 +52,12 @@ export function Puntero() {
         if (g.id) { const r = tactGrab(world, g.id, puntero.pos, 'puntero'); if (r.log) pushLog(r.log); }
       }
       if (puntero.tajo) puntero.tajo.b.copy(puntero.pos);
+      if (puntero.tajo && world.oleada && puntero.tajo.a.distanceTo(puntero.pos) > 3.2) {
+        const v = camera.getWorldDirection(new THREE.Vector3()); v.callado = true;
+        const r = slash(world, puntero.tajo.a, puntero.pos.clone(), v);
+        if (r.ok && r.log) pushLog(r.log);
+        puntero.tajo.a.copy(puntero.pos);
+      }
     };
     const suelta = () => {
       if (controls) controls.enabled = true;
@@ -64,7 +70,7 @@ export function Puntero() {
       mide(ev);
       let r = null;
       if (g.id && !g.movio) r = toggleTarget(world, g.id);
-      else if (!g.id && g.movio && puntero.tajo) r = slash(world, puntero.tajo.a, puntero.pos.clone(), camera.getWorldDirection(new THREE.Vector3()));
+      else if (!g.id && g.movio && puntero.tajo && !world.oleada) r = slash(world, puntero.tajo.a, puntero.pos.clone(), camera.getWorldDirection(new THREE.Vector3()));
       else if (!g.id && !g.movio && world.targets.length) r = toggleTarget(world, null);
       if (r?.log) pushLog(r.log);
       suelta();

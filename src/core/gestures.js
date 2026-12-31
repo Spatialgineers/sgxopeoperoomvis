@@ -78,6 +78,7 @@ export function measureHand(lm, hand) {
     pinchIndexDist, pinchPinkyDist, thumbOnIndexTip, thumbOnPinkyTip,
     palmNormal, bladeNormal,
     palmDown: palmNormal.y < GESTURE.palmDownY,
+    palmUp: palmNormal.y > -GESTURE.palmDownY,
   };
 }
 

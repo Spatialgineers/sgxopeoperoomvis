@@ -1,6 +1,6 @@
-# Ope Ope Room, edición jíbara
+# Ope Ope Room, edición pirata
 
-Abre un **Room** con las manos y corta lo que sea: caretas, cemíes, casas criollas, un toro, un pilón y las frutas del diablo. Un proyecto de fans de Spatialgineers, inspirado en la Ope Ope no Mi de *One Piece* y armado con las piezas del **SGX Almacén**.
+Abre un **Room** con las manos y corta el botín: cofres, cañones, barcos enteros y lo que traigas. Es un mundo pirata original de Spatialgineers, en dibujo animado hecho 3D. La aventura de *One Piece* fue la inspiración; el barco, la calavera, la espada y los lugares son nuestros.
 
 ```bash
 npm install
@@ -19,13 +19,29 @@ npm test
 | **Shambles** | Izquierda, dos dedos | Botón | `S` |
 | **Target** | Derecha, apunta, y pulgar con meñique | Toca la pieza | |
 | **Takt** | Derecha, apunta, y pulgar con índice | Arrastra la pieza | |
+| **Marea Alta** | Izquierda, con el Room abierto, palma hacia arriba, y aguanta. La derecha se vuelve la espada: muévela rápido y corta | Botón | `K` |
+| **Catalejo** | Derecha, dos dedos. Enseña lo de adentro y qué pieza esconde tesoro | Botón | `V` |
+| **Centella** | Derecha, con un target fijo, puño, y aguanta. Quema por dentro y deja la pieza entera | Botón | `G` |
+| **Oleada** | Salta el botín 40 segundos: córtalo en el aire | Botón | `O` |
 | Cerrar | Izquierda, puño, y aguanta | Botón Room | espacio |
 
-`R` restaura, `M` calla, `1` a `4` abren los paneles. Con los botones, si no hay targets fijados, el poder va a toda la mesa.
+`R` restaura, `M` calla, `1` a `4` abren los paneles. Con los botones, si no hay targets fijados, el poder va a todo lo que hay en cubierta.
 
-## La mesa y el Almacén
+Cada corte sube tu **recompensa** en doblones: más piezas de un tajo, tajos seguidos (combo hasta x12), tesoro y Marea Alta pagan más. Son puntos del juego; el XP del SGX Pass va aparte. En **Lugar** se escoge mar abierto, el puerto, la cueva o costa adentro, y con cámara se puede poner **tu cuarto de fondo**.
 
-En **Almacén** se busca entre todo lo del estudio en 3D (y las imágenes, que se vuelven placas) y lo que se toca cae en la mesa, hasta seis. La lista es en vivo: una pieza que se publique hoy en el Almacén sale aquí sin tocar esta app. También se puede traer un `.glb` o una imagen propia; esa no se sube a ningún sitio.
+## El estilo y las piezas piratas
+
+`src/scene/toon.js` pasa todo a dibujo animado: sombra por capas, color encendido y textura lavada, como pintada a mano. `src/scene/Tinta.jsx` le pone la línea. Vale para lo nuestro, lo del Almacén y lo que traiga la persona, así todo se ve del mismo mundo.
+
+Las quince piezas piratas se hacen en código (`src/piezas/piratas.js`). Para llevarlas al Almacén o a una historia del BATEY:
+
+```bash
+node herramientas/piratas.mjs   # saca piezas-piratas/<id>.glb y la foto de cada una (pide Playwright)
+```
+
+## El botín y el Almacén
+
+En **Almacén** se busca entre todo lo del estudio en 3D (y las imágenes, que se vuelven placas) y lo que se toca cae en cubierta, hasta seis. La lista es en vivo: una pieza que se publique hoy en el Almacén sale aquí sin tocar esta app. También se puede traer un `.glb` o una imagen propia; esa no se sube a ningún sitio.
 
 `almacen/copia.json` es el respaldo si las fuentes están caídas (`node herramientas/copia_almacen.mjs` lo pone al día).
 
@@ -44,7 +60,7 @@ Solo `.glb`, `.png`, `.jpg` y `.webp`, hasta 30 MB cada uno. Un `.fbx` se convie
 
 ## SGX Pass
 
-`src/pase/` usa el conector oficial (`pase-sgx.mjs`, skill `sgx-pass-otra-app`) y el sello que sirve el Summit. Son seis misiones, 220 XP en total, en `misiones.js`. Se juega igual sin cuenta, y lo ganado espera hasta que la persona entre. Lo que falta para que pague está en `CLAUDE.md`.
+`src/pase/` usa el conector oficial (`pase-sgx.mjs`, skill `sgx-pass-otra-app`) y el sello que sirve el Summit. Son ocho misiones, 320 XP en total, en `misiones.js`. Se juega igual sin cuenta, y lo ganado espera hasta que la persona entre. Lo que falta para que pague está en `CLAUDE.md`.
 
 ## Cómo está hecho
 
@@ -52,7 +68,7 @@ Solo `.glb`, `.png`, `.jpg` y `.webp`, hasta 30 MB cada uno. Un `.fbx` se convie
 |---|---|
 | `src/core/gestures.js` | Clasifica las manos (MediaPipe). Puro |
 | `src/core/world.js` | La mesa, los poderes y la física. Puro |
-| `src/scene/` | La escena: `Lugar` (campo, barrio, costa), `Entities` (piezas y cortes), `Puntero` (ratón y dedo), `Effects` (el machete) |
+| `src/scene/` | La escena: `Lugar` (el mar y los cuatro lugares), `Entities` (piezas y cortes), `Hoja` (la espada), `Puntero` (ratón y dedo), `Effects` |
 | `src/consola.css` | El aparato SGX, copiado tal cual de `sgxtype`. No se edita aquí; lo propio va en `estilo.css` |
 | `almacen/` | El catálogo en vivo, para el servidor y la página |
 | `server.js` | El servidor, sin dependencias |
@@ -61,4 +77,6 @@ Los umbrales de los gestos están en `src/config.js`. `?debug` deja probar con m
 
 ---
 
-*One Piece* © Eiichiro Oda / Shueisha, Toei Animation. Modelos y marca: Spatialgineers LLC.
+Mundo, piezas piratas y marca: Spatialgineers LLC. Proyecto de fans, sin relación con *One Piece* (© Eiichiro Oda / Shueisha, Toei Animation).
+
+`CONTEXTO.md` es de la versión anterior, hecha en AI Studio. Sus poderes viven aquí y su código sigue en la historia de git.

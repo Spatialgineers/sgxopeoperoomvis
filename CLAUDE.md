@@ -8,13 +8,15 @@ Pipeline del estudio (skill `sgx-aistudio-pipeline`): GitHub `main` → AI Studi
 ## Falta para que el SGX Pass pague
 Mientras tanto el XP ganado espera en cada equipo y no se pierde.
 1. **Reglas del Summit** (`summitxr`): añadir la categoría `opeope_quest` con tope `[80, 10]`, igual que `brawlrikua_quest`, en los dos sitios donde sale esa. Danelson publica las reglas.
-2. **El sello** (`summitxr`, `APPS`): `{ id: 'opeope', cat: 'opeope_quest', n: 6, nombre: 'Ope Ope Room', url: … }`.
+2. **El sello** (`summitxr`, `APPS`): `{ id: 'opeope', cat: 'opeope_quest', n: 8, nombre: 'Ope Ope Room', url: … }`.
 3. **El dominio** de esta app en Firebase → Authentication → Authorized domains.
 
 ## Reglas que no se rompen
 - Un id de misión (`src/pase/misiones.js`) no se cambia ni se reusa: pagaría otra vez.
 - `consola.css`, `pase-sgx.mjs` y `public/brand/` son del estudio: se copian, no se editan.
-- Lo de One Piece va en su estante, nunca en el Almacén ni en piezas de clientes.
+- One Piece es la inspiración, no el material: nombres, símbolos y modelos nuevos son nuestros. Nada de copiar personajes, logos, barcos ni arte.
+- Todo lo 3D pasa por `toonifica` / `aToon`: dibujo animado hecho 3D, no realista.
+- Lo de One Piece que traiga Danelson va en su estante, nunca en el Almacén ni en piezas de clientes.
 - Los niños del elenco no salen en una app de cortar.
 - **Nada de `<Sparkles>` de drei con Bloom:** da infinito y la pantalla parpadea en negro. En un shader propio, nada de dividir entre algo que pueda ser cero ni `pow` de un negativo.
 - Amarillo es la acción, cian son los datos. Sin esquinas redondas ni emojis.

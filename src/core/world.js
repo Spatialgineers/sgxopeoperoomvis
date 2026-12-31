@@ -27,6 +27,11 @@ function makeFruit(def) {
     spin: 0.12 + Math.random() * 0.08,
     planes: [], // planos de corte en espacio LOCAL (se conserva el lado positivo)
     heartless: false,
+    quemada: false, // Centella: por fuera intacta, por dentro ya no hay nada
+    gammaAt: -Infinity,
+    scanAt: -Infinity,
+    tesoro: Math.random() < 0.28, // solo Catalejo lo enseña; cortarla paga triple
+    vuelo: false, // las de la oleada vuelan y caen
     teleportKey: 0,
     bornAt: 0,
   };
@@ -40,6 +45,7 @@ export function createWorld(defs = FRUITS) {
     targets: [],
     room: {
       active: false,
+      kroom: false, // el despertar: el Room se pega a la hoja
       center: new THREE.Vector3(...ROOM.center),
       origin: new THREE.Vector3(), // de dónde nace la animación (la mano)
       radius: ROOM.minRadius,
@@ -49,6 +55,10 @@ export function createWorld(defs = FRUITS) {
     tact: null, // { id, offset, via }
     hoverId: null,
     time: 0,
+    recompensa: 0, // doblones: lo que ofrecen por tu cabeza. Es del juego; el XP del SGX Pass va aparte
+    combo: 0,
+    comboHasta: 0,
+    oleada: null, // { hasta, proxima, defs, puntos, antes }
     events: [], // cola de efectos/sonidos/textos para el frame actual
   };
   world.entities = world.defs.map(makeFruit);
@@ -57,7 +67,7 @@ export function createWorld(defs = FRUITS) {
 }
 
 // ---------- LA MESA ----------
-const raices = (world) => [...new Set(world.entities.filter((e) => e.kind === 'fruit').map((e) => e.lineage))];
+const raices = (world) => [...new Set(world.entities.filter((e) => e.kind === 'fruit' && !e.vuelo).map((e) => e.lineage))];
 
 /** Reparte las piezas enteras en la mesa. Lo cortado se queda donde está. */
 function acomoda(world, yaMismo = false) {
@@ -66,7 +76,7 @@ function acomoda(world, yaMismo = false) {
   const talla = n <= 3 ? 2.4 : n <= 5 ? 2 : 1.75;
   R.forEach((lin, i) => {
     const P = world.entities.filter((e) => e.lineage === lin && e.kind === 'fruit');
-    if (P.length !== 1 || P[0].planes.length) return;
+    if (P.length !== 1 || P[0].planes.length || P[0].vuelo) return;
     const e = P[0], x = (i - (n - 1) / 2) * paso;
     e.home.set(x, (n > 3 ? (i % 2 ? 1.9 : -0.9) : 0.2), 0);
     e.size = talla * (e.fruit.escala ?? 1);
@@ -77,6 +87,7 @@ function acomoda(world, yaMismo = false) {
 
 /** Invita una pieza a la mesa: cae del cielo. Si no cabe, sale la más vieja. */
 export function addPiece(world, def) {
+  if (world.oleada) terminaOleada(world);
   const R = raices(world);
   if (R.length >= MAX_MESA) quitaLinaje(world, R[0]);
   const e = makeFruit(def);
@@ -87,7 +98,7 @@ export function addPiece(world, def) {
   e.pos.copy(e.home).add(new THREE.Vector3(0, 11, 0));
   emit(world, 'llega', { pos: e.home.clone(), color: e.color });
   bump(world);
-  return { ok: true, id: e.id, log: `${def.name}: servido en la mesa` };
+  return { ok: true, id: e.id, log: `${def.name}: a bordo` };
 }
 
 function quitaLinaje(world, lin) {
@@ -103,11 +114,12 @@ export function removePiece(world, lin) {
   quitaLinaje(world, lin);
   acomoda(world);
   bump(world);
-  return { ok: true, log: 'Fuera de la mesa' };
+  return { ok: true, log: 'Por la borda' };
 }
 
 /** Cambia la mesa completa. El ROOM se queda como esté. */
 export function setMesa(world, defs) {
+  world.oleada = null;
   world.defs = defs.slice(0, MAX_MESA);
   world.targets = [];
   world.tact = null;
@@ -121,7 +133,7 @@ export function setMesa(world, defs) {
   });
   emit(world, 'mesa');
   bump(world);
-  return { ok: true, log: 'Mesa servida' };
+  return { ok: true, log: 'Botín en cubierta' };
 }
 
 // ---------- utilidades ----------
@@ -154,6 +166,7 @@ export function openRoom(world, fromPos) {
   if (world.room.active) return { ok: false };
   const r = world.room;
   r.active = true;
+  r.kroom = false;
   r.openedAt = world.time;
   r.origin.copy(fromPos ?? r.center);
   const far = Math.max(...world.entities.map((e) => e.pos.distanceTo(r.center) + e.size));
@@ -164,12 +177,115 @@ export function openRoom(world, fromPos) {
 
 export function collapseRoom(world) {
   if (!world.room.active) return { ok: false };
+  if (world.oleada) terminaOleada(world);
   world.room.active = false;
+  world.room.kroom = false;
   world.room.closedAt = world.time;
   world.targets = [];
   world.tact = null;
   emit(world, 'room-collapse');
   return { ok: true, log: 'ROOM cerrado' };
+}
+
+// ---------- MAREA ALTA (kroom) ----------
+/** El despertar. Con él la mano derecha es la hoja: moverla rápido corta. */
+export function toggleKroom(world) {
+  if (!world.room.active) return fail(world, 'Marea Alta necesita un ROOM abierto');
+  world.room.kroom = !world.room.kroom;
+  emit(world, world.room.kroom ? 'kroom' : 'kroom-fin', { pos: world.room.center.clone() });
+  return { ok: true, log: world.room.kroom ? 'MAREA ALTA: la hoja despertó' : 'La hoja descansa' };
+}
+
+// ---------- CATALEJO (scan) ----------
+/** Enseña por tres segundos y medio lo que cada pieza lleva por dentro: su corazón y si esconde tesoro. */
+export const SCAN_S = 3.5;
+export function scan(world) {
+  if (!world.room.active) return fail(world, 'Catalejo necesita un ROOM abierto');
+  const P = world.entities.filter((e) => e.kind === 'fruit' && insideRoom(world, e.pos));
+  if (!P.length) return fail(world, 'No hay nada que mirar');
+  P.forEach((e) => { e.scanAt = world.time; });
+  const n = new Set(P.filter((e) => e.tesoro).map((e) => e.lineage)).size;
+  emit(world, 'scan', { pos: world.room.center.clone(), radio: world.room.radius });
+  return { ok: true, log: n ? `CATALEJO: ${n === 1 ? 'una esconde' : `${n} esconden`} tesoro. Córtala y paga triple` : 'CATALEJO: aquí no hay tesoro' };
+}
+
+// ---------- CENTELLA (gammaKnife) ----------
+/** Quema por dentro sin abrir por fuera. El corazón no vuelve hasta restaurar. */
+export function gammaKnife(world) {
+  if (!world.room.active) return fail(world, 'Centella necesita un ROOM abierto');
+  const { inside, outside } = inRoomTargets(world);
+  const L = new Set(inside.filter((e) => e.kind === 'fruit' && !e.quemada).map((e) => e.lineage));
+  if (!L.size) return fail(world, outside ? 'Los targets están fuera del ROOM' : inside.length ? 'Por dentro ya no queda nada' : 'Fija un target primero');
+  for (const lin of L) {
+    for (const e of piecesOf(world, lin)) { e.quemada = true; e.gammaAt = world.time; e.heartless = false; }
+    const h = heartOf(world, lin);
+    if (h) { world.entities = world.entities.filter((x) => x !== h); world.targets = world.targets.filter((id) => id !== h.id); }
+    emit(world, 'gamma', { pos: piecesOf(world, lin)[0].pos.clone(), size: piecesOf(world, lin)[0].size });
+  }
+  paga(world, 400 * L.size);
+  bump(world);
+  return { ok: true, log: `CENTELLA: ${L.size === 1 ? 'intacta por fuera' : `${L.size} intactas por fuera`}` };
+}
+
+// ---------- RECOMPENSA ----------
+const COMBO_S = 2.6;
+function paga(world, doblones) { world.recompensa += Math.round(doblones); if (world.oleada) world.oleada.puntos += Math.round(doblones); }
+/** Un tajo: más piezas a la vez y tajos seguidos pagan más; el tesoro, triple; Marea Alta, la mitad más. */
+function pagaTajo(world, piezas) {
+  world.combo = world.time <= world.comboHasta ? Math.min(12, world.combo + 1) : 1;
+  world.comboHasta = world.time + COMBO_S;
+  const base = piezas.reduce((t, e) => t + 100 * (e.tesoro ? 3 : 1), 0);
+  paga(world, base * (1 + (piezas.length - 1) * 0.35) * (1 + (world.combo - 1) * 0.15) * (world.room.kroom ? 1.5 : 1));
+}
+
+// ---------- OLEADA ----------
+/** Salen piezas del mar por `segundos`: córtalas antes de que caigan. La mesa vuelve al terminar. */
+export function empiezaOleada(world, defs, segundos = 40) {
+  if (!defs.length) return { ok: false };
+  if (!world.room.active) openRoom(world);
+  world.entities = [];
+  world.targets = [];
+  world.tact = null;
+  world.combo = 0;
+  // defs copiadas: así ninguna se confunde con las de la mesa
+  world.oleada = { hasta: world.time + segundos, segundos, proxima: world.time + 0.8, defs: defs.map((d) => ({ ...d })), puntos: 0, cortadas: 0, n: 0 };
+  emit(world, 'oleada');
+  bump(world);
+  return { ok: true, log: '¡Oleada! Corta todo lo que salte' };
+}
+function terminaOleada(world) {
+  const o = world.oleada;
+  world.oleada = null;
+  world.entities = world.defs.map(makeFruit);
+  world.targets = [];
+  acomoda(world, true);
+  emit(world, 'oleada-fin', { puntos: o.puntos, cortadas: o.cortadas, log: `Oleada: ${o.cortadas} cortadas, ${o.puntos.toLocaleString('es-PR')} doblones` });
+  bump(world);
+}
+export const paraOleada = (world) => { if (world.oleada) terminaOleada(world); return { ok: true }; };
+function pasoOleada(world) {
+  const o = world.oleada;
+  if (world.time >= o.hasta) { terminaOleada(world); return; }
+  const antes = world.entities.length, n0 = o.n;
+  world.entities = world.entities.filter((e) => !(e.vuelo && e.pos.y < -10 && e.vel.y < 0));
+  if (world.time >= o.proxima && world.entities.length < MAX_PEDAZOS - 8) {
+    const avance = 1 - (o.hasta - world.time) / o.segundos;
+    o.proxima = world.time + 1.15 - avance * 0.6; // cada vez más seguido
+    const cuantas = 1 + (o.n % 4 === 3 ? 2 : o.n % 2);
+    for (let i = 0; i < cuantas; i++) {
+      const e = makeFruit(o.defs[Math.floor(Math.random() * o.defs.length)]);
+      e.vuelo = true;
+      e.size = 1.65 * (e.fruit.escala ?? 1);
+      e.spin = (Math.random() - 0.5) * 5;
+      const x = (Math.random() - 0.5) * 13;
+      e.pos.set(x, -9.5 - i, (Math.random() - 0.5) * 2);
+      e.vel.set(-x * 0.12 + (Math.random() - 0.5) * 2, 15 + Math.random() * 2.6, 0);
+      e.bornAt = world.time;
+      world.entities.push(e);
+    }
+    o.n++;
+  }
+  if (world.entities.length !== antes || o.n !== n0) bump(world);
 }
 
 // ---------- TARGETS ----------
@@ -223,12 +339,15 @@ function corta(world, piezas, normal, punto) {
     half.vel.addScaledVector(n, -push);
     world.entities.push(half);
     if (world.targets.includes(e.id)) world.targets.push(half.id);
-    emit(world, 'cut', { pos: e.pos.clone().addScaledVector(n, d), normal: n.clone(), size: e.size, color: e.color, def: e.fruit, cortes: e.planes.length });
+    emit(world, 'cut', { pos: e.pos.clone().addScaledVector(n, d), normal: n.clone(), size: e.size, color: e.color, def: e.fruit, cortes: e.planes.length, tesoro: e.tesoro && Number.isFinite(e.scanAt) });
   }
-  emit(world, 'tajo', { pos: piezas[0].pos.clone(), normal: n.clone(), size: Math.max(...piezas.map((e) => e.size)) });
+  pagaTajo(world, piezas);
+  const k = piezas.length, kroom = world.room.kroom;
+  if (world.oleada) world.oleada.cortadas += k;
+  const nombre = kroom ? (k > 1 ? 'Tajo de Marea' : 'Tajo Dorado') : k > 2 ? 'Tajo Redondo' : 'Amputate';
+  emit(world, 'tajo', { pos: piezas[0].pos.clone(), normal: n.clone(), size: Math.max(...piezas.map((e) => e.size)), nombre, kroom, combo: world.combo });
   bump(world);
-  const k = piezas.length;
-  return { ok: true, log: k > 1 ? `Amputate: ${k} cortes de un tajo` : `Amputate: ${label(piezas[0])}, corte limpio` };
+  return { ok: true, log: `${nombre}: ${k > 1 ? `${k} de un tajo` : `${label(piezas[0])}, corte limpio`}${world.combo > 1 ? ` · combo x${world.combo}` : ''}` };
 }
 const tmpC = new THREE.Vector3();
 const seCorta = (e) => e.kind === 'fruit' && e.planes.length < MAX_CUTS_PER_PIECE;
@@ -240,7 +359,7 @@ export function amputate(world, normal) {
   const { inside, outside } = inRoomTargets(world);
   const P = inside.filter(seCorta);
   if (!P.length) {
-    return fail(world, outside ? 'Los targets están fuera del ROOM' : inside.length ? 'Eso ya está hecho picadillo' : 'Fija un target primero');
+    return fail(world, outside ? 'Los targets están fuera del ROOM' : inside.length ? 'Ya no da para más cortes' : 'Fija un target primero');
   }
   if (lleno(world, P.length)) return fail(world, 'La mesa está llena de pedazos: restaura');
   return corta(world, P, normal);
@@ -262,6 +381,7 @@ export function slash(world, a, b, vista) {
   });
   const normal = new THREE.Vector3().crossVectors(dir, vista).normalize();
   if (!P.length) {
+    if (vista.callado) return { ok: false }; // en la oleada se tira al aire a cada rato
     emit(world, 'tajo', { pos: a.clone().lerp(b, 0.5), normal, size: largo / 4 });
     return { ok: false, log: 'Al aire: pasa el tajo por encima de una pieza' };
   }
@@ -300,7 +420,7 @@ export function mes(world, towardViewer) {
       world.targets = world.targets.filter((id) => id !== out.id);
       pieces.forEach((p) => { p.heartless = false; });
       returned++;
-    } else if (piece) {
+    } else if (piece && !piece.quemada) {
       world.entities.push({
         id: uid('heart'),
         kind: 'heart',
@@ -323,7 +443,7 @@ export function mes(world, towardViewer) {
       extracted++;
     }
   }
-  if (!extracted && !returned) return fail(world, 'Nada que extraer');
+  if (!extracted && !returned) return fail(world, 'Ya no le queda corazón');
   bump(world);
   if (extracted && returned) return { ok: true, log: `MES: ${extracted} extraído(s), ${returned} devuelto(s)` };
   return { ok: true, log: extracted ? `MES: ${extracted === 1 ? 'corazón extraído' : `${extracted} corazones extraídos`}` : 'MES: corazón devuelto' };
@@ -392,6 +512,7 @@ export function tactRelease(world) {
 
 // ---------- RESET ----------
 export function resetWorld(world) {
+  world.oleada = null;
   if (world.room.active) collapseRoom(world);
   world.entities = world.defs.map(makeFruit);
   world.targets = [];
@@ -400,7 +521,7 @@ export function resetWorld(world) {
   acomoda(world, true);
   emit(world, 'reset');
   bump(world);
-  return { ok: true, log: 'Mesa restaurada: aquí no ha pasado nada' };
+  return { ok: true, log: 'Todo vuelve a su sitio' };
 }
 
 // ---------- FÍSICA ----------
@@ -411,6 +532,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 export function stepWorld(world, dt) {
   world.time += dt;
+  if (world.oleada) pasoOleada(world);
   const room = world.room;
   for (const e of world.entities) {
     const held = world.tact?.id === e.id;
@@ -418,6 +540,10 @@ export function stepWorld(world, dt) {
       // Resorte críticamente amortiguado hacia la mano.
       e.pos.lerp(world.tact.target, 1 - Math.exp(-dt * 18));
       e.vel.set(0, 0, 0);
+    } else if (e.vuelo) {
+      e.vel.y -= 13.5 * dt;
+      e.vel.x *= Math.exp(-dt * 0.4);
+      e.pos.addScaledVector(e.vel, dt);
     } else if (e.goto) {
       e.pos.lerp(e.goto, 1 - Math.exp(-dt * 4.5));
       if (e.pos.distanceToSquared(e.goto) < 0.0004) e.goto = null;

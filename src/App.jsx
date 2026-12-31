@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Boxes, CircleDashed, Compass, Crosshair, HeartPulse, RotateCcw, Shuffle, Slice, UtensilsCrossed, Video, VideoOff, Volume2, VolumeX } from 'lucide-react';
+import { Boxes, CircleDashed, Compass, Crosshair, HeartPulse, RotateCcw, Shuffle, Skull, Slice, Swords, Telescope, Video, VideoOff, Volume2, VolumeX, Waves, Zap } from 'lucide-react';
 import { Scene } from './scene/Scene.jsx';
 import { acciones } from './scene/acciones.js';
 import { Inicio } from './ui/Inicio.jsx';
 import { Camara } from './ui/Camara.jsx';
-import { Destello, Grito, Tutorial, tutorialHecho } from './ui/Encima.jsx';
+import { Cartel, Destello, Grito, Tutorial, tutorialHecho } from './ui/Encima.jsx';
 import { PanelAlmacen, PanelLugar, PanelMesa, PanelPoderes } from './ui/Paneles.jsx';
 import { Sello } from './pase/Sello.jsx';
 import { tracker } from './core/handTracker.js';
@@ -17,14 +17,14 @@ const guardado = (k, def) => { try { return localStorage.getItem(k) ?? def; } ca
 const guarda = (k, v) => { try { localStorage.setItem(k, v); } catch { /* ventana privada */ } };
 
 const TECLAS = [
-  { id: 'mesa', nombre: 'Mesa', Icon: UtensilsCrossed },
+  { id: 'mesa', nombre: 'Botín', Icon: Skull },
   { id: 'almacen', nombre: 'Almacén', Icon: Boxes },
   { id: 'poderes', nombre: 'Poderes', Icon: Slice },
   { id: 'lugar', nombre: 'Lugar', Icon: Compass },
 ];
 
 function Barra({ callado }) {
-  const room = useHud((s) => s.roomActive), targets = useHud((s) => s.targets), piezas = useHud((s) => s.piezas), log = useHud((s) => s.log), logId = useHud((s) => s.logId);
+  const room = useHud((s) => s.roomActive), kroom = useHud((s) => s.kroom), oleada = useHud((s) => s.oleada >= 0), targets = useHud((s) => s.targets), piezas = useHud((s) => s.piezas), log = useHud((s) => s.log), logId = useHud((s) => s.logId);
   return (
     <div className="mando">
       {!callado && <p key={logId} className="dice" role="status">{log}</p>}
@@ -33,8 +33,12 @@ function Barra({ callado }) {
         <button className="op cut" disabled={!room} onClick={acciones.corta}><Slice className="ico" /><span>Amputate</span></button>
         <button className="op cut" disabled={!room} onClick={acciones.mes}><HeartPulse className="ico" /><span>Mes</span></button>
         <button className="op cut" disabled={!room} onClick={acciones.shambles}><Shuffle className="ico" /><span>Shambles</span></button>
-        <span className="cuenta" title="Targets fijados y pedazos en la mesa"><Crosshair className="ico" />{targets}<i>/</i>{piezas}</span>
-        <button className="icono" aria-label="Restaurar la mesa" title="Restaurar la mesa (R)" onClick={acciones.restaura}><RotateCcw className="ico" /></button>
+        <button className="op cut mas" disabled={!room} aria-label="Catalejo" title="Catalejo (V)" onClick={acciones.scan}><Telescope className="ico" /></button>
+        <button className="op cut mas" disabled={!room} aria-label="Centella" title="Centella (G)" onClick={acciones.gamma}><Zap className="ico" /></button>
+        <button className="op cut mas" disabled={!room} aria-label="Marea Alta" title="Marea Alta (K)" aria-pressed={kroom} onClick={acciones.kroom}><Waves className="ico" /></button>
+        <button className="op cut mas" aria-label="Oleada" title="Oleada (O)" aria-pressed={oleada} onClick={acciones.oleada}><Swords className="ico" /></button>
+        <span className="cuenta" title="Targets fijados y pedazos en cubierta"><Crosshair className="ico" />{targets}<i>/</i>{piezas}</span>
+        <button className="icono" aria-label="Restaurar" title="Restaurar (R)" onClick={acciones.restaura}><RotateCcw className="ico" /></button>
       </div>
     </div>
   );
@@ -50,7 +54,8 @@ export default function App() {
   const [tutorial, setTutorial] = useState(false);
   const [muted, setMutedState] = useState(isMuted());
   const [coqui, setCoquiState] = useState(isCoqui());
-  const [lugar, setLugar] = useState(() => guardado('ope-lugar', 'campo'));
+  const [lugar, setLugar] = useState(() => guardado('ope-lugar', 'cubierta'));
+  const [real, setReal] = useState(false);
   const room = useHud((s) => s.roomActive);
 
   const abre = useCallback((conCamara) => {
@@ -97,6 +102,10 @@ export default function App() {
       else if (k === 'c') acciones.corta();
       else if (k === 'e') acciones.mes();
       else if (k === 's') acciones.shambles();
+      else if (k === 'v') acciones.scan();
+      else if (k === 'g') acciones.gamma();
+      else if (k === 'k') acciones.kroom();
+      else if (k === 'o') acciones.oleada();
       else if (k === 'r') acciones.restaura();
       else if (k === 'm') silencio();
       else if (k === 'escape') setPanel(null);
@@ -109,7 +118,7 @@ export default function App() {
   return (
     <>
       <div className={`aparato muelle ${running ? '' : 'sola'}`} data-mazo={panel ? 'abierto' : 'cerrado'}>
-        <section className="escena" aria-label="Escena 3D"><Scene lugar={lugar} quieto={PRUEBA} /></section>
+        <section className="escena" aria-label="Escena 3D"><Scene lugar={lugar} real={real && camara && running} quieto={PRUEBA} /></section>
         <header className="estado">
           <p className="nombre"><img src="./brand/spatialgineers-logo.png" alt="Spatialgineers" width="28" height="28" />{running && <span aria-label="Ope Ope Room">oPe oPe RooM</span>}</p>
           <span className={`led ${room ? '' : 'alerta'}`}>{room ? 'Room abierto' : running ? 'Room cerrado' : 'SGX.Spark'}</span>
@@ -120,7 +129,7 @@ export default function App() {
           </div>
         </header>
         <div className="libre">
-          <div className="arriba">{running && camara && verCam && <Camara />}</div>
+          <div className="arriba">{running && camara && verCam && <Camara />}{running && <Cartel />}</div>
           <div className="hueco" id="hueco" />
           {running && <div className="abajo">{tutorial && <Tutorial onClose={() => setTutorial(false)} />}<Barra callado={tutorial} /></div>}
         </div>
@@ -131,7 +140,7 @@ export default function App() {
                 {panel === 'mesa' && <PanelMesa />}
                 {panel === 'almacen' && <PanelAlmacen />}
                 {panel === 'poderes' && <PanelPoderes camara={camara} onTutorial={() => { setTutorial(false); requestAnimationFrame(() => setTutorial(true)); }} />}
-                {panel === 'lugar' && <PanelLugar lugar={lugar} onLugar={(l) => { setLugar(l); guarda('ope-lugar', l); }} coqui={coqui} onCoqui={(v) => { setCoqui(v); setCoquiState(v); }} />}
+                {panel === 'lugar' && <PanelLugar lugar={lugar} onLugar={(l) => { setLugar(l); guarda('ope-lugar', l); }} coqui={coqui} onCoqui={(v) => { setCoqui(v); setCoquiState(v); }} camara={camara} real={real} onReal={setReal} />}
               </div>
             </aside>
             <nav className="botonera" style={{ '--cols': 4 }} aria-label="Secciones">

@@ -1,7 +1,7 @@
 // Lo que sale encima de la escena: el grito de cada técnica, el destello y el tutorial.
 import { useEffect, useState } from 'react';
-import { BadgeCheck, X } from 'lucide-react';
-import { bus, hud } from '../core/store.js';
+import { BadgeCheck, Skull, X } from 'lucide-react';
+import { bus, hud, useHud } from '../core/store.js';
 import { CALLOUTS, TUTORIAL } from './powers.js';
 
 let n = 0;
@@ -14,19 +14,19 @@ export function Grito() {
       const g = CALLOUTS[ev.type];
       if (!g || (g.si && corto !== ev.t)) return; // un tajo al aire no se grita
       clearTimeout(timer);
-      setC({ ...g, id: ++n });
+      setC({ ...g, text: ev.nombre ?? g.text, pr: ev.combo > 1 ? `Combo x${ev.combo}` : g.pr, oro: ev.kroom || ev.type === 'kroom', id: ++n });
       timer = setTimeout(() => setC(null), 1200);
     });
     return () => { off(); clearTimeout(timer); };
   }, []);
   return c && (
-    <div key={c.id} className="grito" aria-live="polite">
-      <span lang="ja">{c.jp}</span><strong>{c.text.replace(/O/g, 'o')}</strong><em>{c.pr}</em>
+    <div key={c.id} className={`grito ${c.oro ? 'dorado' : ''} ${c.text.length > 9 ? 'largo' : ''}`} aria-live="polite">
+      <strong>{c.text.replace(/O/g, 'o')}</strong><em>{c.pr}</em>
     </div>
   );
 }
 
-const COLOR = { shambles: 'cian', tajo: 'blanco', mes: 'rojo' };
+const COLOR = { shambles: 'cian', tajo: 'blanco', mes: 'rojo', gamma: 'verde', kroom: 'blanco' };
 export function Destello() {
   const [f, setF] = useState(null);
   useEffect(() => {
@@ -66,10 +66,24 @@ export function Tutorial({ onClose }) {
       <Icon className="ico" aria-hidden="true" />
       <div>
         <h3>{fin ? 'Cirujano graduado' : t.title}<small>{Math.min(paso + 1, TUTORIAL.length)}/{TUTORIAL.length}</small></h3>
-        <p>{fin ? 'Ya dominas la Ope Ope. Ahora busca algo bueno en el Almacén.' : t.body}</p>
+        <p>{fin ? 'Ya mandas en tu Room. Pide una oleada y sube tu recompensa.' : t.body}</p>
         <div className="barra" style={{ '--v': paso / TUTORIAL.length }} />
       </div>
       <button className="icono" aria-label={fin ? 'Cerrar' : 'Saltar el tutorial'} onClick={() => { marca(); onClose(); }}><X className="ico" /></button>
     </aside>
+  );
+}
+
+/** El cartel: lo que ofrecen por tu cabeza. Son doblones del juego; el XP del SGX Pass va aparte. */
+export function Cartel() {
+  const r = useHud((s) => s.recompensa), combo = useHud((s) => s.combo), oleada = useHud((s) => s.oleada);
+  return (
+    <div className="cartel" role="status" aria-label={`Recompensa: ${r} doblones`}>
+      <b>Se busca</b>
+      <Skull className="ico" aria-hidden="true" />
+      <strong>{r.toLocaleString('es-PR')}</strong><small>doblones</small>
+      {combo > 1 && <i key={combo}>x{combo}</i>}
+      {oleada >= 0 && <em>{oleada} s</em>}
+    </div>
   );
 }

@@ -1,9 +1,11 @@
 // Los poderes, para los botones y el teclado. Las manos hacen lo mismo desde Controller.
 import * as THREE from 'three';
 import { world } from '../core/instance.js';
-import { openRoom, collapseRoom, amputate, mes, shambles, resetWorld } from '../core/world.js';
+import { openRoom, collapseRoom, amputate, mes, shambles, resetWorld, toggleKroom, scan, gammaKnife, empiezaOleada, paraOleada } from '../core/world.js';
 import { pushLog } from '../core/store.js';
 import { sceneRefs, hands } from './Controller.jsx';
+import { MESAS } from '../almacen/mesas.js';
+import { mesaDefs } from '../almacen/catalogo.js';
 
 const di = (r) => { if (r?.log) pushLog(r.log); return r; };
 /** Con los botones, sin targets fijados el poder va a todo lo que hay en la mesa. */
@@ -21,5 +23,10 @@ export const acciones = {
   },
   mes() { if (world.room.active) apunta(); return di(mes(world, sceneRefs.camera?.position.clone().normalize())); },
   shambles() { if (world.room.active) apunta(); return di(shambles(world, hands.right.present ? hands.right.pos.clone() : new THREE.Vector3(0, 3.6, 2))); },
+  kroom: () => di(toggleKroom(world)),
+  scan: () => di(scan(world)),
+  gamma() { if (world.room.active) apunta((e) => !e.quemada); return di(gammaKnife(world)); },
+  /** Salta lo que hay en la mesa; si está vacía, el botín pirata. */
+  oleada: () => di(world.oleada ? paraOleada(world) : empiezaOleada(world, world.defs.length ? world.defs : mesaDefs(MESAS[0]))),
   restaura: () => di(resetWorld(world)),
 };

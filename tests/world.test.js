@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {
   createWorld, openRoom, collapseRoom, toggleTarget, amputate, mes, shambles,
   tactGrab, tactMove, tactRelease, resetWorld, stepWorld, drainEvents, insideRoom, byId,
-  addPiece, removePiece, setMesa, slash,
+  addPiece, removePiece, setMesa, slash, toggleKroom, scan, gammaKnife, empiezaOleada, paraOleada,
 } from '../src/core/world.js';
 
 let w;
@@ -220,5 +220,61 @@ describe('tajo libre', () => {
     openRoom(w);
     expect(slash(w, v(-9, 7, 0), v(9, 7, 0), vista).ok).toBe(false);
     expect(w.entities).toHaveLength(3);
+  });
+});
+
+describe('poderes de la otra versión', () => {
+  const vista = v(0, 0, -1);
+  it('K-Room lives inside a ROOM and dies with it', () => {
+    expect(toggleKroom(w).ok).toBe(false);
+    openRoom(w); toggleKroom(w);
+    expect(w.room.kroom).toBe(true);
+    collapseRoom(w); openRoom(w);
+    expect(w.room.kroom).toBe(false);
+  });
+  it('names the technique by what it did', () => {
+    const nombre = () => drainEvents(w).find((e) => e.type === 'tajo').nombre;
+    openRoom(w); slash(w, v(-9, 0.2, 0), v(9, 0.2, 0), vista); expect(nombre()).toBe('Tajo Redondo');
+    resetWorld(w); openRoom(w); toggleKroom(w); slash(w, v(-9, 0.2, 0), v(9, 0.2, 0), vista); expect(nombre()).toBe('Tajo de Marea');
+  });
+  it('Gamma Knife burns the inside, takes the heart and leaves the outside whole', () => {
+    openRoom(w); const f = fruits()[1]; toggleTarget(w, f.id); mes(w);
+    expect(gammaKnife(w).ok).toBe(true);
+    expect([f.quemada, f.planes.length, f.heartless]).toEqual([true, 0, false]);
+    expect(w.entities.some((e) => e.kind === 'heart')).toBe(false);
+    expect(mes(w).ok).toBe(false);
+    expect(gammaKnife(w).ok).toBe(false);
+  });
+  it('Scan marks what is inside the ROOM', () => {
+    expect(scan(w).ok).toBe(false);
+    openRoom(w); scan(w);
+    expect(fruits().every((e) => e.scanAt === w.time)).toBe(true);
+  });
+  it('treasure pays triple, combos pay more', () => {
+    fruits().forEach((e) => { e.tesoro = false; });
+    openRoom(w); toggleTarget(w, fruits()[0].id); amputate(w, v(1, 0, 0)); expect(w.recompensa).toBe(100);
+    toggleTarget(w, null); const t = w.entities.find((e) => !e.planes.length); t.tesoro = true; w.combo = 0; w.comboHasta = -1;
+    toggleTarget(w, t.id); amputate(w, v(1, 0, 0)); expect(w.recompensa).toBe(400);
+  });
+});
+
+describe('oleada', () => {
+  it('launches pieces, ends on time and gives the table back', () => {
+    const antes = w.defs.map((d) => d.id);
+    empiezaOleada(w, w.defs, 6);
+    let max = 0, alto = -99;
+    for (let i = 0; i < 5 * 60; i++) { stepWorld(w, 1 / 60); max = Math.max(max, w.entities.length); alto = Math.max(alto, ...w.entities.map((e) => e.pos.y)); }
+    expect(max).toBeGreaterThan(2);
+    expect(alto).toBeGreaterThan(-2); expect(alto).toBeLessThan(6);
+    for (let i = 0; i < 2 * 60; i++) stepWorld(w, 1 / 60);
+    expect(w.oleada).toBe(null);
+    expect(w.entities.map((e) => e.fruit.id)).toEqual(antes);
+    expect(drainEvents(w).some((e) => e.type === 'oleada-fin')).toBe(true);
+  });
+  it('closing the ROOM or stopping it never loses the table', () => {
+    empiezaOleada(w, w.defs, 6); for (let i = 0; i < 120; i++) stepWorld(w, 1 / 60);
+    collapseRoom(w); expect(w.entities).toHaveLength(3); expect(w.oleada).toBe(null);
+    empiezaOleada(w, w.defs, 6); addPiece(w, { id: 'x', name: 'x', color: '#fff', size: 1 }); expect(w.defs).toHaveLength(4);
+    empiezaOleada(w, w.defs, 6); paraOleada(w); expect(w.entities).toHaveLength(4);
   });
 });
