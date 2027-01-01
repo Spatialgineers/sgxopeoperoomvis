@@ -7,9 +7,12 @@ Pipeline del estudio (skill `sgx-aistudio-pipeline`): GitHub `main` → AI Studi
 
 ## Falta para que el SGX Pass pague
 Mientras tanto el XP ganado espera en cada equipo y no se pierde.
-1. **Reglas del Summit** (`summitxr`): añadir la categoría `opeope_quest` con tope `[80, 10]`, igual que `brawlrikua_quest`, en los dos sitios donde sale esa. Danelson publica las reglas.
-2. **El sello** (`summitxr`, `APPS`): `{ id: 'opeope', cat: 'opeope_quest', n: 8, nombre: 'Mar Revuelto', url: … }`.
-3. **El dominio** de esta app en Firebase → Authentication → Authorized domains.
+La regla (`opeope_quest`, 80 XP, 10 por cuenta) y el sello están hechos y probados en `summitxr`, rama `claude/kind-allen-728xz7`. En este orden:
+1. Esa rama pasa a `main` del Summit y Danelson publica `firestore.rules` en la consola, en la base del Summit, no en `(default)`.
+2. Danelson publica el Summit (trae el sello) y después esta app, desde AI Studio.
+3. Con la dirección de esta app: añadirla en Firebase → Authentication → Authorized domains, y como `url` de `opeope` en `APPS` (`summitxr`, `scripts/sello/sello.src.js`, luego `node scripts/sello/arma.cjs`).
+
+Si se añade una misión, sube también `n` en `APPS`.
 
 ## Reglas que no se rompen
 - Un id de misión (`src/pase/misiones.js`) no se cambia ni se reusa: pagaría otra vez.
