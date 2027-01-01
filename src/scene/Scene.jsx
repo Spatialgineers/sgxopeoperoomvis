@@ -89,9 +89,10 @@ function Encuadre() {
   return null;
 }
 
+const FIJA = new URLSearchParams(location.search).has('fija'); // ?fija: no baja la resolución, para sacar fotos en un equipo sin GPU
 export function Scene({ lugar, real, quieto, estilo, ligero, linea }) {
   // Si el equipo no da abasto (MediaPipe también usa la GPU), bajamos la resolución.
-  const tope = ligero ? 0.75 : Math.min(window.devicePixelRatio || 1, window.innerWidth < 700 ? 1.25 : 1.75);
+  const tope = FIJA ? 1.5 : ligero ? 0.75 : Math.min(window.devicePixelRatio || 1, window.innerWidth < 700 ? 1.25 : 1.75);
   const [dpr, setDpr] = useState(tope);
   useEffect(() => setDpr(tope), [tope]);
   return (
@@ -103,7 +104,7 @@ export function Scene({ lugar, real, quieto, estilo, ligero, linea }) {
       gl={{ localClippingEnabled: true, antialias: false, powerPreference: 'high-performance' }}
       camera={{ position: [0, 2.4, 24], fov: 45, near: 0.1, far: 320 }}
     >
-      <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(0.6, d - 0.25))} onIncline={() => setDpr((d) => Math.min(tope, d + 0.25))} flipflops={3} />
+      {!FIJA && <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(0.6, d - 0.25))} onIncline={() => setDpr((d) => Math.min(tope, d + 0.25))} flipflops={3} />}
       <Controller />
       <OrbitControls makeDefault enableDamping dampingFactor={0.06} enablePan={false} minDistance={10} maxDistance={64} minPolarAngle={0.35} maxPolarAngle={1.72} minAzimuthAngle={-1.1} maxAzimuthAngle={1.1} target={[0, 0, 0]} />
       <Encuadre />

@@ -235,6 +235,7 @@ function toFx(ev) {
     case 'calambre':
       return [...entre(base, ev.pos.length > 1 ? ev.pos : [new THREE.Vector3(ev.pos[0].x - 2, 8, ev.pos[0].z), ev.pos[0]], '#fff3a0'), ...entre(base, ev.pos.length > 1 ? ev.pos : [new THREE.Vector3(ev.pos[0].x + 2, 8, ev.pos[0].z), ev.pos[0]], BRAND.CYAN), ...ev.pos.map((p) => ({ ...base, kind: 'burst', pos: p, color: '#fff3a0', size: 1.5 }))];
     case 'cantazo':
+      if (ev.eco) return [{ ...base, kind: 'doblones', pos: ev.pos, n: 4 }];
       return [{ ...base, kind: 'shock', pos: ev.pos, color: '#ffffff', from: 0.3, to: 1.6 + 1.5 * ev.fuerza, dur: 0.3, alpha: 1 }, { ...base, kind: 'doblones', pos: ev.pos, n: ev.fuerza > 2 ? 16 : 5 }];
     case 'levante':
       return ev.pos.map((p) => ({ ...base, kind: 'shock', pos: p, color: BRAND.CYAN, from: 2.4, to: 0.6, dur: 0.5, alpha: 0.8 }));

@@ -162,8 +162,12 @@ export function aToon(m, filo) {
   return t;
 }
 
+/** Un .glb puede traer focos y cámaras adentro: alumbrarían toda la escena, no solo la pieza. Aquí manda la luz del lugar. */
+export function sinLuces(obj) { const L = []; obj.traverse((o) => { if (o.isLight || o.isCamera) L.push(o); }); L.forEach((o) => o.removeFromParent()); return obj; }
+
 /** Pasa un objeto entero a anime, sin tocar el original. */
 export function toonifica(obj) {
+  sinLuces(obj);
   const hechos = new Map();
   const de = (m) => { if (!hechos.has(m)) hechos.set(m, aToon(m)); return hechos.get(m); };
   obj.traverse((c) => { if (c.isMesh) c.material = Array.isArray(c.material) ? c.material.map(de) : de(c.material); });

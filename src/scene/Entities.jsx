@@ -9,7 +9,7 @@ import { clone as clonaEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.
 import { BRAND } from '../config.js';
 import { PIRATAS } from '../piezas/piratas.js';
 import { junta } from '../piezas/junta.js';
-import { aToon, engoma } from './toon.js';
+import { aToon, engoma, sinLuces } from './toon.js';
 import { CAPA } from './Impacto.jsx';
 import { SCAN_S, integridad } from '../core/world.js';
 import { quemado } from '../core/poderes.js';
@@ -20,7 +20,7 @@ import { world } from '../core/instance.js';
 const templateCache = new WeakMap();
 function normalizeTemplate(scene) {
   if (templateCache.has(scene)) return templateCache.get(scene);
-  const root = clonaEsqueleto(scene); // los animales y la gente traen esqueleto
+  const root = sinLuces(clonaEsqueleto(scene)); // los animales y la gente traen esqueleto
   root.updateMatrixWorld(true);
   const caja = new THREE.Box3().setFromObject(root), c = caja.getCenter(new THREE.Vector3());
   // Radio de verdad, no el de la caja: lo alto y flaco también llena su espacio.

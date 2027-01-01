@@ -300,7 +300,7 @@ export function cruza(world, a, b) {
 
 // ---------- MODO GOMA ----------
 /** El puño llegó. `dir`: hacia dónde empuja; `fuerza` 1 es un cantazo normal. */
-export function cantazo(world, id, dir, fuerza = 1) {
+export function cantazo(world, id, dir, fuerza = 1, eco = false) { // eco: la cogió de rebote, sin aro propio
   const e = byId(world, id);
   if (!e || e.kind !== 'fruit') return { ok: false };
   if (world.quiebra?.(id)) return { ok: true, log: '¡Se rompió!' }; // congelada, un cantazo la hace cantos
@@ -312,7 +312,7 @@ export function cantazo(world, id, dir, fuerza = 1) {
   world.combo = world.time <= world.comboHasta ? Math.min(12, world.combo + 1) : 1;
   world.comboHasta = world.time + COMBO_S;
   paga(world, 60 * fuerza * (1 + (world.combo - 1) * 0.15) * (e.tesoro ? 3 : 1));
-  emit(world, 'cantazo', { id, pos: e.pos.clone(), dir: e.golpe.dir.clone(), size: e.size, fuerza, combo: world.combo, oleada: !!world.oleada, def: e.fruit });
+  emit(world, 'cantazo', { id, pos: e.pos.clone(), dir: e.golpe.dir.clone(), size: e.size, fuerza, eco, combo: world.combo, oleada: !!world.oleada, def: e.fruit });
   return { ok: true, log: `${fuerza > 2 ? 'Cantazo Mayor' : 'Cantazo'}: ${label(e)}${world.combo > 1 ? ` · combo x${world.combo}` : ''}` };
 }
 export function ponModo(world, modo) {

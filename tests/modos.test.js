@@ -4,6 +4,7 @@ import { MAX_PEDAZOS } from '../src/config.js';
 import { MODOS } from '../src/core/modos.js';
 import { calambre, cantazo, createWorld, cruza, drainEvents, levanta, openRoom, ponModo, rebana, resetWorld, stepWorld, toggleTarget } from '../src/core/world.js';
 import * as M from '../src/core/poderes.js';
+import { sinLuces } from '../src/scene/toon.js';
 
 const defs = [1, 2, 3].map((i) => ({ id: `x${i}`, name: `Pieza ${i}`, color: '#fff', size: 1.6 })), v = (...a) => new THREE.Vector3(...a), VISTA = v(0, 0, -1);
 let w; const P = () => w.entities.filter((e) => e.kind === 'fruit'), corre = (s) => { for (let i = 0; i < s * 60; i++) stepWorld(w, 1 / 60); }, tipos = () => drainEvents(w).map((e) => e.type);
@@ -56,4 +57,11 @@ describe('todo junto', () => {
     for (let i = 0; i < 260; i++) { const f = A[Math.floor(az() * A.length)]; M[f](w); const e = P()[Math.floor(az() * P().length)]; if (e) { if (az() < 0.3) M.truenazo(w, e.id); if (az() < 0.3) M.tira(w, v(0, 0, 10), M.punteria(v(0, 0, 10), e.pos)); if (az() < 0.3) cantazo(w, e.id, VISTA); } corre(0.15); expect(sano(), f).toBe(true); expect(P().length).toBeLessThanOrEqual(MAX_PEDAZOS); if (i % 60 === 59) resetWorld(w); }
   });
   it('every attack and body gesture of every mode points to something real', () => { for (const [k, m] of Object.entries(MODOS)) { expect(m.ataques.length, k).toBeGreaterThan(2); expect(Object.keys(m.cuerpo).sort(), k).toEqual(['duro', 'esquiva', 'gancho', 'pega', 'poder', 'salta']); expect(new Set(m.ataques.map((a) => a[2])).size, k).toBe(m.ataques.length); } });
+});
+
+describe('modelos que trae la gente', () => {
+  it('lights and cameras inside a model never reach the scene', () => {
+    const g = new THREE.Group(), b = new THREE.Group(), m = new THREE.Mesh(); b.add(new THREE.DirectionalLight('#fff', 4), m); g.add(b, new THREE.PointLight(), new THREE.PerspectiveCamera()); sinLuces(g);
+    const queda = []; g.traverse((o) => queda.push(o.type)); expect(queda).toEqual(['Group', 'Group', 'Mesh']);
+  });
 });

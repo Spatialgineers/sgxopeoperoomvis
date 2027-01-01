@@ -169,11 +169,23 @@ def puno():
             for h in (-.028, .0, .028): d = quita(d, caps(p, (x - .05, -.215 * k + h, .345 * k + r * .97), (x + .05, -.215 * k + h, .345 * k + r * .97), .006), .012)
         d = quita(d, elip(p, (.02, -.425, .435), (.075, .062, .022), (0, 0, 0)), .012)
         return d + (ruido(p, 7.) - .44) * .016
-    def venda(p):
-        z = p[..., 2]; d = caps(p, (0, -.01, -.60), (0, -.01, -1.12), .285, .262); d = np.maximum(d, np.abs(z + .86) - .26); v = np.abs(((z + p[..., 0] * .22 + p[..., 1] * .1) * 8.5) % 1 - .5); d = d + (v - .25) * .05 + (ruido(p, 6., 2.) - .44) * .03
-        return d
-    piel = lambda P, N, ao: mezcla(mezcla(np.tile(hexa('#4d2418'), (len(P), 1)), hexa('#a86a42'), ao * 1.3), hexa('#c47a56'), np.clip(np.maximum.reduce([.75 - largo(P - V(x, .125 * k, .3)) * 4.2 for x, r, k in dedos] + [.7 - largo(P - V(x, -.215 * k, .44)) * 4.6 for x, r, k in dedos]), 0, .6))
-    tela = lambda P, N, ao: mezcla(np.tile(hexa('#5a4a3a'), (len(P), 1)), mezcla(np.tile(hexa('#cfc3a4'), (len(P), 1)), hexa('#9f8c68'), (ruido(P, 7.) - .42) * 3), ao * 1.35)
+    def venda(p):  # lona enrollada: cada vuelta se monta sobre la anterior y el borde se levanta
+        z = p[..., 2] + p[..., 0] * .20 + p[..., 1] * .08; v = (z + .60) * 7.2; k = v - np.floor(v)
+        d = caps(p, (0, -.01, -.50), (0, -.01, -1.14), .262, .250) - .030 * (1 - k) - .012 * np.exp(-((k - .06) / .07) ** 2)
+        return np.maximum(d + (ruido(p * V(1, 1, 3), 6., 2.) - .44) * .022, np.abs(p[..., 2] + .84) - .30)
+    def piel(P, N, ao):
+        c = mezcla(np.tile(hexa('#5e2c1b'), (len(P), 1)), np.tile(hexa('#a86a42'), (len(P), 1)), ao * 1.35)
+        rojo = np.zeros(len(P))                                                        # nudillos y coyunturas, más encendidos
+        for x, r, k in dedos: rojo = np.maximum.reduce([rojo, 1 - largo(P - V(x, .15 * k, .27)) * 4.4, .9 - largo(P - V(x, -.215 * k, .45)) * 4.8])
+        c = mezcla(c, hexa('#bd6a48'), np.clip(rojo, 0, .65)); raya = np.zeros(len(P))
+        for i, (x, r, k) in enumerate(dedos):                                          # arrugas de cada coyuntura, dibujadas
+            for h in (-.045, -.005, .035): raya = np.maximum(raya, np.exp(-((P[:, 1] + .215 * k - h - .18 * (P[:, 0] - x) ** 2) / .0075) ** 2) * (np.abs(P[:, 0] - x) < r * .62) * (P[:, 2] > .30))
+            for h in (.0, .05): raya = np.maximum(raya, .8 * np.exp(-((P[:, 2] - .20 - h) / .008) ** 2) * (np.abs(P[:, 0] - x) < r * .5) * (P[:, 1] > .12))
+            if i: m = (x + dedos[i - 1][0]) / 2; raya = np.maximum(raya, .9 * np.exp(-((P[:, 0] - m) / .016) ** 2) * (P[:, 2] > .12))    # entre dedo y dedo
+        return mezcla(c, hexa('#4a2015'), np.clip(raya, 0, .85))
+    def tela(P, N, ao):
+        z = P[:, 2] + P[:, 0] * .20 + P[:, 1] * .08; v = (z + .60) * 7.2; k = v - np.floor(v)
+        c = mezcla(np.tile(hexa('#b39c72'), (len(P), 1)), hexa('#8d7550'), (ruido(P, 9.) - .42) * 3.2); return mezcla(c, hexa('#4f3c26'), np.exp(-((k - .97) / .07) ** 2) * .85 + (1 - ao) * .5)
     mo = material('laton', '#c98f2e', metal=1, rugoso=.35); ml = material('rayo', '#00ddff', luz=2.5)
     L = [malla('mano', mano, (-.72, -.62, -1.05), (.55, .42, .62), .0105, 13000, material('piel', '#b9774c', vcol=True), piel), malla('venda', venda, (-.42, -.42, -1.18), (.42, .42, -.5), .011, 5000, material('venda', '#efe6d2', vcol=True), tela, 1)]
     L += [engrane('placa', (0, .285, -.86), .155, .05, 9, .05, mo, (math.pi / 2, 0, 0))]; bpy.ops.mesh.primitive_uv_sphere_add(segments=18, ring_count=10, radius=.062, location=(0, .86, .29)); o = bpy.context.object; o.name = 'rayo'; o.data.materials.append(ml); o.data.shade_smooth(); L.append(o)

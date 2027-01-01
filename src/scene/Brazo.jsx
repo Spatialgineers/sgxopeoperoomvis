@@ -55,10 +55,10 @@ const ANILLOS = 44, LADOS = 18;
 function carne() {
   const g = new THREE.BufferGeometry(), n = (ANILLOS + 1) * (LADOS + 1), idx = [];
   for (const [k, s] of [['position', 3], ['normal', 3], ['color', 3]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * s), s).setUsage(THREE.DynamicDrawUsage));
-  for (let i = 0; i < ANILLOS; i++) for (let j = 0; j < LADOS; j++) { const a = i * (LADOS + 1) + j, b = a + LADOS + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  for (let i = 0; i < ANILLOS; i++) for (let j = 0; j < LADOS; j++) { const a = i * (LADOS + 1) + j, b = a + LADOS + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); } // hacia afuera: al revés, el contorno claro pinta el brazo entero
   g.setIndex(idx); return g;
 }
-const PIEL = new THREE.Color('#a86a42'), SOMBRA = new THREE.Color('#6e3c24'), MANGA = new THREE.Color('#1b2f55'), RIBETE = new THREE.Color('#e0a83a'), VENDA = new THREE.Color('#cbbf9f');
+const PIEL = new THREE.Color('#a86a42'), SOMBRA = new THREE.Color('#6e3c24'), MANGA = new THREE.Color('#1b2f55'), RIBETE = new THREE.Color('#e0a83a');
 
 function Uno({ lado }) {
   const { scene } = useGLTF(PUNO), { camera } = useThree();
@@ -82,31 +82,32 @@ function Uno({ lado }) {
     // el hombro queda fuera de cuadro, abajo y a un lado
     v.A.copy(camera.position).addScaledVector(v.der, L * 4.6).addScaledVector(v.arr, -4.1).addScaledVector(v.atr, -5.5);
     if (e) v.meta.copy(e.pos); v.D.copy(v.meta).sub(v.A); const dir = v.D.clone().normalize();
-    v.B.copy(v.meta).addScaledVector(dir, -(e?.size ?? 1.5) * 0.72 - 1.5 * grande); v.B.lerpVectors(v.A, v.B, x);
+    v.B.copy(v.meta).addScaledVector(dir, -(e?.size ?? 1.5) * 0.72 - 2.75 * grande); v.B.lerpVectors(v.A, v.B, x);
     if (!s.dado && t >= IDA * s.k) {
       s.dado = true;
-      const F = s.todos ?? [s.id]; F.forEach((id, i) => { const p = byId(world, id); if (!p) return; const r = cantazo(world, id, i ? p.pos.clone().sub(v.meta).normalize().multiplyScalar(0.6).add(dir) : s.sube ? SUBE : dir, i ? s.fuerza * 0.6 : s.fuerza); if (!i && r.log) pushLog(r.log); });
+      const F = s.todos ?? [s.id]; F.forEach((id, i) => { const p = byId(world, id); if (!p) return; const r = cantazo(world, id, i ? p.pos.clone().sub(v.meta).normalize().multiplyScalar(0.6).add(dir) : s.sube ? SUBE : dir, i ? s.fuerza * 0.6 : s.fuerza, i > 0); if (!i && r.log) pushLog(r.log); });
     }
     if (t > IDA * s.k + PEGA + VUELVE * s.k) { estado.current = null; g.visible = false; return; }
 
     // curva con comba y una onda que corre por el brazo al volver
     const largo = v.A.distanceTo(v.B), flaco = Math.max(0.42, Math.min(1.25, Math.sqrt(7 / Math.max(2, largo)))), vuelta = Math.max(0, t - IDA * s.k - PEGA), onda = Math.exp(-vuelta * 7) * Math.min(1, vuelta * 14) * 0.9;
     const punto = (u, o) => { const c = Math.sin(u * Math.PI); return o.lerpVectors(v.A, v.B, u).addScaledVector(v.arr, c * (0.5 - largo * 0.018) + c * onda * Math.sin(u * 11 - vuelta * 48)).addScaledVector(v.der, L * c * 0.55 + c * onda * 0.5 * Math.cos(u * 9 - vuelta * 40)); };
-    const P = tubo.geometry.attributes.position, N = tubo.geometry.attributes.normal, C = tubo.geometry.attributes.color, bola = Math.min(1, t / (IDA * s.k));
+    const P = tubo.geometry.attributes.position, N = tubo.geometry.attributes.normal, C = tubo.geometry.attributes.color, bola = Math.min(1, t / (IDA * s.k)), muneca = 0.232 * 1.95 * grande;
     for (let i = 0; i <= ANILLOS; i++) {
       const u = i / ANILLOS; punto(u, v.P); punto(Math.min(1, u + 0.02), v.T); if (u > 0.98) { punto(u - 0.02, v.C); v.T.copy(v.P).sub(v.C); } else v.T.sub(v.P); v.T.normalize();
       v.N.copy(v.arr).addScaledVector(v.T, -v.arr.dot(v.T)).normalize(); v.Bi.crossVectors(v.T, v.N);
       const manga = u < 0.2, m = 0.19 * Math.exp(-(((u - 0.42) / 0.16) ** 2)) - 0.05 * Math.exp(-(((u - 0.62) / 0.08) ** 2)), bulto = 0.3 * Math.exp(-(((u - bola) / 0.07) ** 2)) * (t < IDA * s.k ? 1 : 0); // músculo, y la fuerza que viaja hacia el puño
-      const r = R * (manga ? 1.22 + 0.05 * Math.sin(u * 160) : THREE.MathUtils.lerp(1.0, 0.72, u) + m + bulto) * (manga ? 1 : flaco) * (1 + (grande - 1) * u * 0.8) * (u > 0.86 ? 1.06 : 1);
-      v.col.copy(manga ? (u > 0.175 ? RIBETE : MANGA) : u > 0.9 ? VENDA : PIEL);
+      let r = R * (manga ? 1.22 + 0.05 * Math.sin(u * 160) : THREE.MathUtils.lerp(1.0, 0.72, u) + m + bulto) * (manga ? 1 : flaco) * (1 + (grande - 1) * u * 0.8);
+      r = THREE.MathUtils.lerp(r, muneca, THREE.MathUtils.smoothstep(u, 0.66, 0.97)); // llega a la muñeca con su mismo grueso y se mete bajo la venda
+      v.col.copy(manga ? (u > 0.175 ? RIBETE : MANGA) : PIEL);
       for (let j = 0; j <= LADOS; j++) { const a = (j / LADOS) * Math.PI * 2, c = Math.cos(a), d = Math.sin(a), k = i * (LADOS + 1) + j, nx = v.N.x * c + v.Bi.x * d, ny = v.N.y * c + v.Bi.y * d, nz = v.N.z * c + v.Bi.z * d;
-        const vena = !manga && u < 0.9 ? 0.02 * Math.max(0, Math.cos(a * 2 + u * 7)) : 0; P.setXYZ(k, v.P.x + nx * r * (1 + vena), v.P.y + ny * r * (1 + vena), v.P.z + nz * r * (1 + vena)); N.setXYZ(k, nx, ny, nz); const q = !manga && u < 0.9 ? 0.5 + 0.5 * Math.sin(a * 3 + u * 5) : 0; C.setXYZ(k, v.col.r + (SOMBRA.r - v.col.r) * q * 0.3, v.col.g + (SOMBRA.g - v.col.g) * q * 0.3, v.col.b + (SOMBRA.b - v.col.b) * q * 0.3); }
+        const vena = !manga ? 0.02 * Math.max(0, Math.cos(a * 2 + u * 7)) : 0; P.setXYZ(k, v.P.x + nx * r * (1 + vena), v.P.y + ny * r * (1 + vena), v.P.z + nz * r * (1 + vena)); N.setXYZ(k, nx, ny, nz); const q = !manga ? 0.5 + 0.5 * Math.sin(a * 3 + u * 5) : 0; C.setXYZ(k, v.col.r + (SOMBRA.r - v.col.r) * q * 0.3, v.col.g + (SOMBRA.g - v.col.g) * q * 0.3, v.col.b + (SOMBRA.b - v.col.b) * q * 0.3); }
     }
     P.needsUpdate = N.needsUpdate = C.needsUpdate = true;
     // el puño mira hacia donde llega el brazo, y se achata al clavarse
     punto(0.97, v.C); v.T.copy(v.B).sub(v.C).normalize(); v.N.copy(v.arr).addScaledVector(v.T, -v.arr.dot(v.T)).normalize(); v.Bi.crossVectors(v.N, v.T);
     const golpe = s.dado && vuelta === 0 ? 0.78 : 1, z = 1.95 * (0.9 + 0.1 * flaco) * grande;
-    mano.current.quaternion.setFromRotationMatrix(v.m.makeBasis(v.Bi, v.N, v.T)); mano.current.position.copy(v.B).addScaledVector(v.T, 0.9 * grande); mano.current.scale.set(z * (lado ? -1 : 1) * (2 - golpe), z * (2 - golpe), z * golpe);
+    mano.current.quaternion.setFromRotationMatrix(v.m.makeBasis(v.Bi, v.N, v.T)); mano.current.position.copy(v.B).addScaledVector(v.T, z * 1.0); mano.current.scale.set(z * (lado ? -1 : 1) * (2 - golpe), z * (2 - golpe), z * golpe);
   });
   return <group ref={raiz} visible={false}><primitive object={tubo} /><group ref={mano}><primitive object={puno} /></group></group>;
 }
@@ -182,7 +183,7 @@ function TuBrazo() {
     // tapa la mano que se fue
     tp.visible = x > 0.02; const E = [[0, 0], [1, 0], [0, 1], [1, 1]], TP = tp.geometry.attributes.position, TU = tp.geometry.attributes.uv, o = new THREE.Vector3();
     plano.constant -= 0.02; E.forEach(([ax, ay], i) => { const [ix, iy] = enImagen(ax * 5.4 - 2.6, ay * 3.6 - 1.8); alMundo(ix, iy, o); TP.setXYZ(i, o.x, o.y, o.z); TU.setXY(i, ix, iy); }); TP.needsUpdate = TU.needsUpdate = true;
-    if (!s.dado && t >= IDA * s.k) { s.dado = true; (s.todos ?? [s.id]).forEach((id, i) => { const p = byId(world, id); if (p) { const r = cantazo(world, id, i ? p.pos.clone().sub(s.meta).normalize().multiplyScalar(0.6).add(dir) : s.sube ? SUBE : dir, i ? s.fuerza * 0.6 : s.fuerza); if (!i && r.log) pushLog(r.log); } }); }
+    if (!s.dado && t >= IDA * s.k) { s.dado = true; (s.todos ?? [s.id]).forEach((id, i) => { const p = byId(world, id); if (p) { const r = cantazo(world, id, i ? p.pos.clone().sub(s.meta).normalize().multiplyScalar(0.6).add(dir) : s.sube ? SUBE : dir, i ? s.fuerza * 0.6 : s.fuerza, i > 0); if (!i && r.log) pushLog(r.log); } }); }
     if (t > IDA * s.k + PEGA + VUELVE * s.k) estado.current = null;
   });
   const vs = 'attribute vec2 zona, eje; attribute float cuanto; varying vec2 z, i, e0; varying float q0; void main(){ z = zona; i = uv; e0 = eje; q0 = cuanto; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }';

@@ -23,6 +23,7 @@ Mientras tanto el XP ganado espera en cada equipo y no se pierde.
 - Lo de One Piece que traiga Danelson va en su estante, nunca en el Almacén ni en piezas de clientes.
 - Los niños del elenco no salen en una app de cortar.
 - **Nada de `<Sparkles>` de drei con Bloom:** da infinito y la pantalla parpadea en negro. En un shader propio, nada de dividir entre algo que pueda ser cero ni `pow` de un negativo.
+- Un `.glb` puede traer focos adentro y lavar la escena entera: todo modelo que entra pasa por `sinLuces` (`toon.js`).
 - Amarillo es la acción, cian son los datos. Sin esquinas redondas ni emojis.
 
 ## Antes de decir «listo»
