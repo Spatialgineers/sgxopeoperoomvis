@@ -215,6 +215,7 @@ export function scan(world) {
   const P = world.entities.filter((e) => e.kind === 'fruit' && insideRoom(world, e.pos));
   if (!P.length) return fail(world, 'No hay nada que mirar');
   P.forEach((e) => { e.scanAt = world.time; });
+  world.targets = P.map((e) => e.id); // lo que mira queda marcado
   const n = new Set(P.filter((e) => e.tesoro).map((e) => e.lineage)).size;
   emit(world, 'scan', { pos: world.room.center.clone(), radio: world.room.radius });
   return { ok: true, log: n ? `Catalejo: ${n === 1 ? 'una esconde' : `${n} esconden`} tesoro. Córtala y paga triple` : 'Catalejo: aquí no hay tesoro' };

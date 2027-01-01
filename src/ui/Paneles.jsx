@@ -211,7 +211,7 @@ export function PanelLugar({ lugar, onLugar, coqui, onCoqui, camara, real, onRea
         <Cab>Ambiente</Cab>
         <Palanca nombre="Modo ligero" on={ajuste.ligero} al={(v) => onAjuste({ ligero: v })} />
         {camara && <div className="fx solo cut" data-on={real ? 1 : 0}><div className="n"><b>Tu cuarto de fondo</b></div><button className="sw" role="switch" aria-checked={real} aria-label="Tu cuarto de fondo" onClick={() => onReal(!real)} /></div>}
-        <div className="fx solo cut" data-on={coqui ? 1 : 0}><div className="n"><b>Mar y gaviotas</b></div><button className="sw" role="switch" aria-checked={coqui} aria-label="Mar y gaviotas" onClick={() => onCoqui(!coqui)} /></div>
+        <div className="fx solo cut" data-on={coqui ? 1 : 0}><div className="n"><b>Mar, gaviotas y coquíes</b></div><button className="sw" role="switch" aria-checked={coqui} aria-label="Mar, gaviotas y coquíes" onClick={() => onCoqui(!coqui)} /></div>
         <p>El barco, la cueva y el botín los hicimos nosotros. El faro, la fragata, los cañones y la cotorra son del SGX Almacén.</p>
       </div>
       <div className="grupo">

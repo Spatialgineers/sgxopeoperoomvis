@@ -9,7 +9,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { world } from '../core/instance.js';
 import { BRAND } from '../config.js';
 import { slash, tactGrab, tactRelease, toggleTarget } from '../core/world.js';
-import { pushLog } from '../core/store.js';
+import { bus, pushLog } from '../core/store.js';
 import { pickNearest } from './Controller.jsx';
 import { MODOS } from '../core/modos.js';
 import { tira } from '../core/poderes.js';
@@ -96,7 +96,7 @@ export function Puntero() {
     // Dos dedos: toque = Revolú, arriba = Marea Alta, abajo = Remolino, de lado = Tajo. Tres dedos: Candela. Separarlos sigue siendo acercar.
     const centro = (T) => { let x = 0, y = 0; for (const t of T) { x += t.clientX; y += t.clientY; } return [x / T.length, y / T.length]; }, abre = (T) => Math.hypot(T[0].clientX - T[1].clientX, T[0].clientY - T[1].clientY);
     const tBaja = (ev) => { if (ev.touches.length < 2) return; const c = centro(ev.touches); multi = { n: Math.max(multi?.n ?? 0, ev.touches.length), t: performance.now(), x: c[0], y: c[1], ux: c[0], uy: c[1], s: abre(ev.touches), pinza: false }; };
-    const tMueve = (ev) => { if (!multi || ev.touches.length < 2) return; [multi.ux, multi.uy] = centro(ev.touches); if (Math.abs(abre(ev.touches) - multi.s) > 42) multi.pinza = true; };
+    const tMueve = (ev) => { if (!multi || ev.touches.length < 2) return; [multi.ux, multi.uy] = centro(ev.touches); const s = abre(ev.touches); if (Math.abs(s - multi.s) > 42) multi.pinza = true; if (multi.pinza && honda()) { bus.emit({ type: 'fondo', d: (s - (multi.sa ?? multi.s)) * 0.02 }); } multi.sa = s; if (controls) controls.enableZoom = !honda(); };
     const tSube = (ev) => {
       if (!multi || ev.touches.length) return;
       const m = multi, dx = m.ux - m.x, dy = m.uy - m.y, l = Math.hypot(dx, dy); multi = null; ultimo.t = 0;
@@ -105,6 +105,9 @@ export function Puntero() {
       if (l < 48) return;
       if (Math.abs(dx) > Math.abs(dy)) acciones.corta(); else if (dy < 0) acciones.kroom(); else acciones.room();
     };
+    // con la profundidad fija, la rueda y el pellizco empujan la hoja en vez de acercar la cámara
+    const honda = () => world.modo === 'corta' && world.fondo !== null, rueda = (ev) => { if (!honda()) return; ev.preventDefault(); ev.stopPropagation(); bus.emit({ type: 'fondo', d: ev.deltaY > 0 ? -0.3 : 0.3 }); };
+    casa.addEventListener('wheel', rueda, { passive: false, capture: true });
     casa.addEventListener('touchstart', tBaja, { passive: true }); window.addEventListener('touchmove', tMueve, { passive: true }); window.addEventListener('touchend', tSube);
     // en captura y sobre el contenedor: decide antes que OrbitControls
     casa.addEventListener('pointerdown', baja, true);
@@ -113,7 +116,7 @@ export function Puntero() {
     window.addEventListener('pointercancel', suelta);
     el.addEventListener('pointerleave', fuera);
     return () => {
-      casa.removeEventListener('pointerdown', baja, true); casa.removeEventListener('touchstart', tBaja); window.removeEventListener('touchmove', tMueve); window.removeEventListener('touchend', tSube);
+      casa.removeEventListener('pointerdown', baja, true); casa.removeEventListener('wheel', rueda, { capture: true }); casa.removeEventListener('touchstart', tBaja); window.removeEventListener('touchmove', tMueve); window.removeEventListener('touchend', tSube);
       window.removeEventListener('pointermove', mueve);
       window.removeEventListener('pointerup', sube);
       window.removeEventListener('pointercancel', suelta);

@@ -27,6 +27,14 @@ export function setCoqui(v) {
   mar?.gain.setTargetAtTime(v ? 0.05 : 0, ctx.currentTime, 0.4);
   try { localStorage.setItem('ope-coqui', v ? '1' : '0'); } catch { /* ignore */ }
 }
+/** De noche y en tierra cantan los coquíes en vez de las gaviotas. */
+let enTierra = false;
+export const ponTierra = (v) => { enTierra = v; };
+/** «Co» grave y «quí» que sube, como el Eleutherodactylus coqui de verdad: ~1.2 y ~2.1 kHz. */
+function canta(vol = 0.03) {
+  tone({ from: 1180, to: 1160, dur: 0.11, gain: vol, attack: 0.02 });
+  tone({ from: 1950, to: 2250, dur: 0.2, gain: vol * 1.3, delay: 0.17, attack: 0.03 });
+}
 /** Gaviota: dos o tres graznidos que caen. */
 function gaviota(vol) {
   const n = 2 + Math.floor(Math.random() * 2), f = 1150 + Math.random() * 300;
@@ -42,7 +50,7 @@ function empiezaNoche() {
   s.buffer = b; s.loop = true; f.type = 'lowpass'; f.frequency.value = 700; mar = ctx.createGain(); mar.gain.value = coqui ? 0.05 : 0; g.gain.value = 0.6; l.frequency.value = 0.13; lg.gain.value = 0.38;
   l.connect(lg).connect(g.gain); s.connect(f).connect(g).connect(mar).connect(master); s.start(); l.start();
   clearTimeout(noche);
-  const otra = () => { noche = setTimeout(() => { if (coqui && !muted && !document.hidden && ctx?.state === 'running') (Math.random() < 0.55 ? gaviota : cruje)(0.012 + Math.random() * 0.018); otra(); }, 3500 + Math.random() * 6500); };
+  const otra = () => { noche = setTimeout(() => { if (coqui && !muted && !document.hidden && ctx?.state === 'running') (enTierra ? canta : Math.random() < 0.55 ? gaviota : cruje)(0.012 + Math.random() * 0.018); otra(); }, enTierra ? 700 + Math.random() * 2600 : 3500 + Math.random() * 6500); };
   otra();
 }
 /** Cañonazo: golpe hondo, estallido y cola. */
@@ -150,7 +158,8 @@ const SOUNDS = {
     if (ev?.nombre) monedas(Math.min(9, 3 + (ev.combo ?? 1)), 0.12);
     // la hoja: silbido de la hoja y campanazo del acero
     noise({ dur: 0.2, gain: 0.3, from: 2500, to: 9500, q: 3 });
-    [2093, 3136, 4710].forEach((f, i) => tone({ type: 'triangle', from: f, dur: 0.5 - i * 0.12, gain: 0.05, delay: 0.05 }));
+    const sube = 2 ** (Math.min(11, (ev?.combo ?? 1) - 1) / 12);
+    [2093, 3136, 4710].forEach((f, i) => tone({ type: 'triangle', from: f * sube, dur: 0.5 - i * 0.12, gain: 0.05, delay: 0.05 }));
   },
   cut() { barril(0.05, 0.35, 110); },
   llega() { barril(0.25, 0.4, 85); },

@@ -11,11 +11,11 @@ import { Cartel, Destello, Grito, Tutorial, tutorialHecho } from './ui/Encima.js
 import { PanelAlmacen, PanelCodice, PanelLugar, PanelMesa, PanelPoderes } from './ui/Paneles.jsx';
 import { Sello } from './pase/Sello.jsx';
 import { tracker } from './core/handTracker.js';
-import { unlockAudio, isMuted, setMuted, setCoqui, isCoqui } from './core/audio.js';
+import { ponTierra, unlockAudio, isMuted, setMuted, setCoqui, isCoqui } from './core/audio.js';
 import { cargaCatalogo } from './almacen/catalogo.js';
 import { ponLook } from './scene/toon.js';
 import { world } from './core/instance.js';
-import { pushLog, useHud } from './core/store.js';
+import { bus, pushLog, useHud } from './core/store.js';
 
 const Q = new URLSearchParams(location.search), DEBUG = Q.has('debug'), PRUEBA = Q.has('prueba'); // ?prueba: el 3D quieto, para medir tamaños de ventana
 const guardado = (k, def) => { try { return localStorage.getItem(k) ?? def; } catch { return def; } };
@@ -34,11 +34,12 @@ const TECLAS = [
 const TOPE_TEXTO = 4; // con más ataques que estos, van solo los íconos
 function Barra({ callado, camara, conCuerpo, onCuerpo }) {
   const room = useHud((s) => s.roomActive), modo = useHud((s) => s.modo), kroom = useHud((s) => s.kroom), oleada = useHud((s) => s.oleada >= 0), targets = useHud((s) => s.targets), piezas = useHud((s) => s.piezas), log = useHud((s) => s.log), logId = useHud((s) => s.logId);
-  const [abierto, setAbierto] = useState(false), M = MODOS[modo], Im = DE_MODO[modo];
+  const alcanza = useHud((s) => s.alcanza), [abierto, setAbierto] = useState(false), M = MODOS[modo], Im = DE_MODO[modo];
   useEffect(() => { setAbierto(false); }, [modo]);
   return (
     <div className="mando">
       {!callado && !abierto && <p key={logId} className="dice" role="status">{log}</p>}
+      {alcanza && modo === 'corta' && !abierto && <p className="dice fondo">Hoja a {world.fondo?.toFixed(1)} · alcanza {alcanza}</p>}
       {abierto && (
         <div className="modos cut" role="menu" aria-label="Modos">
           {ORDEN.map((id) => { const I = DE_MODO[id]; return <button key={id} role="menuitemradio" aria-checked={modo === id} aria-pressed={modo === id} className="op cut" onClick={() => { acciones.modo(id); setAbierto(false); }}><I className="ico" /><b>{MODOS[id].nombre}</b><small>{MODOS[id].nota}</small></button>; })}
@@ -106,6 +107,12 @@ export default function App() {
       setPhase('intro');
     }
   }, [abre]);
+  /** Prender la cámara sin salirse de la partida. */
+  const prendeCamara = async () => {
+    unlockAudio(); pushLog('Prendiendo la cámara…');
+    try { if (DEBUG) (await import('./debug/debugHooks.js')).installDebugHooks(); else await tracker.start(); setCamara(true); setVerCam(true); setTutorial(!tutorialHecho()); pushLog('Enseña las manos'); }
+    catch (e) { console.error(e); pushLog(e.message || 'No se pudo abrir la cámara'); }
+  };
   const sinCamara = () => { unlockAudio(); abre(false); };
 
   useEffect(() => () => { apagaCuerpo(); tracker.stop(); }, []);
@@ -114,6 +121,8 @@ export default function App() {
     if (PRUEBA) window.sgx = { va: (id) => { if (id === 'inicio') { setPhase('intro'); setPanel(null); return; } abre(true); setTutorial(id === 'manos'); setPanel(TECLAS.some((t) => t.id === id) ? id : null); } };
   }, [abre]);
 
+  useEffect(() => { ponTierra(lugar === 'monte' || lugar === 'barrio'); }, [lugar]);
+  useEffect(() => bus.on((ev) => { if (ev.type === 'fondo') setAjuste((a) => (a.fondo === null ? a : { ...a, fondo: Math.round(Math.max(-4.5, Math.min(4.5, a.fondo + ev.d)) * 10) / 10 })); }), []);
   const silencio = () => { setMuted(!muted); setMutedState(!muted); };
   const running = phase === 'running';
 
@@ -146,6 +155,7 @@ export default function App() {
           <span className={`led ${room ? '' : 'alerta'}`}>{room ? 'Remolino abierto' : running ? 'Mar en calma' : 'SGX.Spark'}</span>
           <span className="marca">Spatialgineers // SGX.Spark</span>
           <div className="fin">
+            {running && !camara && <button className="icono" aria-label="Prender la cámara" title="Prender la cámara" onClick={prendeCamara}><VideoOff className="ico" /></button>}
             {running && camara && <button className="icono" aria-pressed={verCam} aria-label="Ver mi cámara" onClick={() => setVerCam(!verCam)}>{verCam ? <Video className="ico" /> : <VideoOff className="ico" />}</button>}
             {running && <button className="icono" aria-pressed={oculta} aria-label={oculta ? 'Enseñar los botones' : 'Esconder los botones'} title="Esconder los botones (H)" onClick={() => setOculta(!oculta)}>{oculta ? <EyeOff className="ico" /> : <Eye className="ico" />}</button>}
             <button className="icono" aria-label={muted ? 'Prender el sonido' : 'Apagar el sonido'} onClick={silencio}>{muted ? <VolumeX className="ico" /> : <Volume2 className="ico" />}</button>

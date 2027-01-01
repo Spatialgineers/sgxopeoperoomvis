@@ -58,6 +58,25 @@ Los poderes se cruzan: la candela quema el hilo y derrite el hielo, y a lo conge
 
 En **Mundo** se escoge el lugar, el **universo** de las piezas y el del mundo por separado (los estilos del Multiverso de Brawlrikua, `src/look/universos.js`), si el mundo empieza a lápiz y se pinta a golpes, el look de las piezas, la cámara, el ángulo y la profundidad de la hoja, y el modo ligero. En **Códice**, el rango por doblones, las misiones y los seis pilares.
 
+## Lo que viene de las versiones anteriores
+
+Esta app une tres: la de AI Studio (diciembre 2026), la edición jíbara y la pirata. Antes de quitar algo, mira esta lista.
+
+| De la de AI Studio | Aquí |
+|---|---|
+| Room, Kroom, Amputate, Shambles, Mes | Remolino, Marea Alta, Tajo, Revolú, Corazonada |
+| Takt (levitar en grupo), Gamma Knife, Scan, Blitz | Levante, Brasa, Catalejo (marca todo lo que ve), Oleada |
+| Modos cortar, mover y orbitar | Corte y Mover |
+| Ángulo y profundidad de la hoja, láser, a quién alcanza | Mundo → La hoja. Con la profundidad fija, la rueda o el pellizco la empujan |
+| Cuatro cámaras, looks, modo ligero, esconder botones | Mundo, y la tecla `H` |
+| Espada en la mano con su estela y su luz | Corte, con las manos |
+| Gestos de uno, dos y tres dedos | Iguales; la lista está en Poderes |
+| Tu cuarto de fondo, prender la cámara a mitad de juego | Mundo, y el botón de la barra de arriba |
+| Seis pilares, Highbot, drone, bola, llave | Botines y Almacén, y El Gremio en Lugar |
+| Códice, rangos, misiones, combos e *impact frames* | Códice y el SGX Pass |
+
+De la jíbara siguen las mesas criollas, El barrio, Costa adentro, los cucubanos y el coquí de noche.
+
 ## El estilo y las piezas piratas
 
 El look es **anime** y sale de [Look pintado](https://claude.ai/artifact/4rmBo3zqEzyiYLCawZx7hT), el estudio de Spatialgineers. `src/scene/toon.js` lleva la luz de su receta Anime (tres pasos, sombra violeta, brillo recortado, contorno) y sus paletas, dentro de un material de three para no perder los cortes. `src/scene/Impacto.jsx` usa su `comic.js`, copiado tal cual en `src/look/`, para los *impact frames*: 16 cuadros a 12 por segundo en los golpes grandes, nunca más de uno cada 1.6 s, y sin destellos si la persona pidió menos movimiento. `src/scene/Tinta.jsx` pone la línea. Vale para lo nuestro, lo del Almacén y lo que traiga la persona, así todo se ve del mismo mundo.

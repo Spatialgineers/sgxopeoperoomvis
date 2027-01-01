@@ -171,6 +171,7 @@ export function Controller() {
         roomActive: world.room.active,
         kroom: world.room.kroom,
         modo: world.modo,
+        alcanza: world.fondo === null ? '' : world.entities.filter((e) => e.kind === 'fruit' && Math.abs(e.pos.z - world.fondo) < e.size * 0.9).sort((a, b) => Math.abs(a.pos.z - world.fondo) - Math.abs(b.pos.z - world.fondo))[0]?.fruit.name ?? 'nada',
         oleada: world.oleada ? Math.max(0, Math.ceil(world.oleada.hasta - world.time)) : -1,
         recompensa: world.recompensa,
         combo: world.time <= world.comboHasta ? world.combo : 0,

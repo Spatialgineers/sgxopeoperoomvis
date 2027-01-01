@@ -72,7 +72,7 @@ function useCielo(L) {
   const gl = useThree((s) => s.gl);
   const rt = useMemo(() => {
     const t = new THREE.WebGLRenderTarget(2048, 1024, { depthBuffer: false, generateMipmaps: false }); t.texture.wrapS = THREE.RepeatWrapping;
-    const u = { a: { value: crudo(L.cielo[0]) }, b: { value: crudo(L.cielo[1]) }, c: { value: crudo(L.cielo[2]) }, luz: { value: crudo(L.nubes[0]) }, medio: { value: crudo(L.nubes[1]) }, som: { value: crudo(L.nubes[2]) }, so: { value: crudo(L.sol) }, sol: { value: DISCO(L) }, cumulo: { value: L.cumulo }, noche: { value: L.id === 'monte' ? 1 : 0 } };
+    const u = { a: { value: crudo(L.cielo[0]) }, b: { value: crudo(L.cielo[1]) }, c: { value: crudo(L.cielo[2]) }, luz: { value: crudo(L.nubes[0]) }, medio: { value: crudo(L.nubes[1]) }, som: { value: crudo(L.nubes[2]) }, so: { value: crudo(L.sol) }, sol: { value: DISCO(L) }, cumulo: { value: L.cumulo }, noche: { value: L.id === 'monte' || L.id === 'barrio' ? 1 : 0 } };
     const m = new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy,0.,1.); }', fragmentShader: HORNO });
     const g = new THREE.PlaneGeometry(2, 2), q = new THREE.Mesh(g, m), e = new THREE.Scene(), antes = gl.getRenderTarget(); q.frustumCulled = false; e.add(q);
     gl.setRenderTarget(t); gl.render(e, new THREE.Camera()); gl.setRenderTarget(antes); g.dispose(); m.dispose();
@@ -333,7 +333,7 @@ export function Lugar({ id, real }) {
       {L.id === 'puerto' && <><Muelle /><Isla x={20} z={-30} k={1.25} palmas={4} semilla={3} /><Barquito x={2} z={-24} k={2.4} giro={2.7} vela="#ffdfb8" /></>}
       {L.id === 'cueva' && <><Cueva /><SinPieza><Suspense fallback={null}><Craneo /></Suspense></SinPieza><Cucubanos n={46} color="#ffd86b" /></>}
       {L.id === 'gremio' && <Gremio />}
-      {L.id === 'monte' && <Monte />}
+      {(L.id === 'monte' || L.id === 'barrio') && <Monte />}
       {L.cucubanos && <Cucubanos />}
       {L.piezas.map(([p, x, y, z, giro, k], i) => (
         <SinPieza key={i}><Suspense fallback={null}><Prop id={p} x={x} y={y} z={z} giro={giro} k={k} /></Suspense></SinPieza>

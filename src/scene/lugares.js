@@ -10,4 +10,6 @@ export const LUGARES = [
     piezas: [['farol-en-poste', -9.4, -5, -4.6, 40, 1.9], ['farol-en-poste', 9.4, -5, -4.6, -40, 1.9]] },
   { id: 'monte', nombre: 'Costa adentro', nota: 'De noche, con cucubanos', paleta: 'Voltio', cielo: ['#080f33', '#1f3f8f', '#4a8fc4'], mar: ['#0a1c4a', '#1f4f96', '#7fb8e8'], nubes: ['#a9bcd8', '#4a66a8', '#22306f'], sol: '#eef4ff', borde: '#fff', posSol: [-12, 18, 14], room: '#7fe9ff', oscuro: true, cucubanos: true, cumulo: 0.7,
     piezas: [['bohio-campesino', -13, -5, -12, 38, 1.5], ['platano-liviano', -6.8, -5, -10, 20, 1.35], ['farol-en-poste', -8, -5, -5.6, 60, 1.8], ['farol-en-poste', 8.8, -5, -5.8, -60, 1.8]] },
+  { id: 'barrio', nombre: 'El barrio', nota: 'Casa criolla, dominó y coquíes', paleta: 'Callejon', cielo: ['#0b0a24', '#3a2f6b', '#c2643f'], mar: ['#140f33', '#4a2f5c', '#d98a5c'], nubes: ['#e0a07a', '#8a4f78', '#33225a'], sol: '#ffd9a8', borde: '#fff', posSol: [10, 15, 14], room: '#7fe9ff', oscuro: true, cucubanos: true, cumulo: 0.5,
+    piezas: [['criolla-balcon', -12.5, -5, -13, 32, 1.05], ['criolla-dos-aguas', 13, -5, -14, -34, 1.05], ['flamboyan-liviano', 2, -5, -20, 10, 1.1], ['letrero-wepa', 0, -5, -13, 0, 1.6], ['mesa-domino', -9.4, -5, -4.2, 15, 2], ['farol-kerosen-en-poste', 8.6, -5, -5.4, -50, 1.7]] },
 ];

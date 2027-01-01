@@ -11,11 +11,12 @@ export const PALETAS = {
   Cielo: { key: '#fff4d6', shade: '#3d3a8c', rim: '#fff0b0', mid: '#c3d2f2' },
   Alba: { key: '#fff3d0', shade: '#6a3f7c', rim: '#ffd35c', mid: '#f0a898' },
   Taller: { key: '#ffd48a', shade: '#1d3350', rim: '#48d6c8', mid: '#cf8a6a' },
+  Callejon: { key: '#ffd9b0', shade: '#28164a', rim: '#ff8a5c', mid: '#a97fc0' },
   Voltio: { key: '#fff1b8', shade: '#12244a', rim: '#00ddff', mid: '#a9bcd8' },
 };
 const pantalla = (c) => { const n = parseInt(c.slice(1), 16); return new THREE.Vector3((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); }; // se mezcla en color de pantalla, como un pintor
 /** Los looks de la versión de AI Studio, ahora dentro del mismo material: solo tocan las piezas. */
-export const LOOKS = { pintada: 'Como es', holo: 'Holograma', cromo: 'Cromo', plano: 'Plano', arcilla: 'Arcilla' };
+export const LOOKS = { pintada: 'Como es', holo: 'Holograma', cromo: 'Cromo', plano: 'Plano', arcilla: 'Arcilla', original: 'Original' };
 const uLookPiezas = { value: 0 }, uLookNada = { value: 0 }, uReloj = { value: 0 };
 export const ponLook = (id) => { uLookPiezas.value = Math.max(0, Object.keys(LOOKS).indexOf(id)); };
 export const ponReloj = (t) => { uReloj.value = t; };
@@ -81,6 +82,9 @@ const PINTA = /* glsl */`
     } else if ( uLook == 3 ) { // plano de ingeniería
       vec3 g = abs( fract( vO * 4.0 / max( 0.2, length( fwidth( vO ) ) * 90.0 ) ) - 0.5 ); vec3 an = fwidth( vO * 4.0 / max( 0.2, length( fwidth( vO ) ) * 90.0 ) ) * 1.3; float malla = 1.0 - min( min( smoothstep( 0.0, an.x, 0.5 - g.x ), smoothstep( 0.0, an.y, 0.5 - g.y ) ), smoothstep( 0.0, an.z, 0.5 - g.z ) );
       c = mix( vec3( 0.12, 0.26, 0.48 ) * ( 0.75 + 0.4 * a ), vec3( 0.75, 0.9, 1.0 ), max( malla * 0.35, smoothstep( 0.8, 0.9, canto ) ) );
+    }
+    if ( uLook == 5 ) { // como vino el modelo: luz suave, sin escalones ni contorno
+      c = alb * mix( uShade * 0.9 + 0.24, vec3( 1.03 ), smoothstep( 0.12, 0.95, h ) ) + pow( max( s, 0.0 ), 48.0 ) * mix( 0.16, 0.7, metalico ) * a;
     }
     if ( uHielo > 0.001 ) { float vt = nn( vO * 7.0 ) * 0.6 + nn( vO * 19.0 ) * 0.4, grieta = smoothstep( 0.035, 0.0, abs( vt - 0.5 ) ); vec3 hi = mix( vec3( 0.36, 0.62, 0.86 ), vec3( 0.86, 0.96, 1.0 ), a * 0.55 + 0.45 * smoothstep( 0.4, 0.8, canto ) ); c = mix( c, mix( hi, c, 0.25 ) + grieta * 0.3, uHielo ); }
     c += alb * aPantalla( gFuego * 0.05 ) * 0.9;
