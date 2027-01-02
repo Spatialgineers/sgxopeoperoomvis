@@ -9,6 +9,7 @@ import { clone as clonaEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.
 import { BRAND } from '../config.js';
 import { PIRATAS } from '../piezas/piratas.js';
 import { junta } from '../piezas/junta.js';
+import { cerrada } from '../piezas/cerrada.js';
 import { aToon, engoma, sinLuces } from './toon.js';
 import { CAPA } from './Impacto.jsx';
 import { SCAN_S, integridad } from '../core/world.js';
@@ -86,7 +87,7 @@ function proceduralFruit() {
 
 // ---------- Pieza (exterior + interior brillante para la cara del corte) ----------
 const lista = (m) => [].concat(m);
-const hueca = (m) => m.userData.doble || m.alphaTest > 0 || m.transparent; // hojas, telas y techos: no tienen "adentro"
+const hueca = (m, geo) => m.alphaTest > 0 || m.transparent || ((m.userData.doble || m.side === THREE.DoubleSide) && !cerrada(geo)); // hojas, telas y techos: no tienen "adentro"
 
 // ---------- goma ----------
 const gomas = new WeakMap(), tmpG = new THREE.Vector3();
@@ -133,7 +134,7 @@ function FruitBody({ template, entity, planes }) {
     const mat = engoma(new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, toneMapped: false }), gomaDe(entity).u);
     s.traverse((c) => {
       if (!c.isMesh) return;
-      if (lista(c.material).every((m) => m.side === THREE.DoubleSide || m.alphaTest > 0 || m.transparent)) c.visible = false;
+      if (lista(c.material).every((m) => hueca(m, c.geometry))) c.visible = false;
       c.material = mat;
       if (c.isSkinnedMesh) c.frustumCulled = false;
     });
@@ -157,7 +158,7 @@ function FruitBody({ template, entity, planes }) {
       for (const m of lista(c.material)) {
         m.clippingPlanes = planes;
         // Cortada, solo caras de afuera: por el tajo se tiene que ver lo de adentro, no el reverso.
-        if (m !== ghost) m.side = hueca(m) ? THREE.DoubleSide : THREE.FrontSide;
+        if (m !== ghost) m.side = hueca(m, c.geometry) ? THREE.DoubleSide : THREE.FrontSide;
         m.needsUpdate = true;
       }
     });

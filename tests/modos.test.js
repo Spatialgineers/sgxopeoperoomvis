@@ -5,6 +5,7 @@ import { MODOS } from '../src/core/modos.js';
 import { calambre, cantazo, createWorld, cruza, drainEvents, levanta, openRoom, ponModo, rebana, resetWorld, stepWorld, toggleTarget } from '../src/core/world.js';
 import * as M from '../src/core/poderes.js';
 import { sinLuces } from '../src/scene/toon.js';
+import { cerrada } from '../src/piezas/cerrada.js';
 
 const defs = [1, 2, 3].map((i) => ({ id: `x${i}`, name: `Pieza ${i}`, color: '#fff', size: 1.6 })), v = (...a) => new THREE.Vector3(...a), VISTA = v(0, 0, -1);
 let w; const P = () => w.entities.filter((e) => e.kind === 'fruit'), corre = (s) => { for (let i = 0; i < s * 60; i++) stepWorld(w, 1 / 60); }, tipos = () => drainEvents(w).map((e) => e.type);
@@ -63,5 +64,8 @@ describe('modelos que trae la gente', () => {
   it('lights and cameras inside a model never reach the scene', () => {
     const g = new THREE.Group(), b = new THREE.Group(), m = new THREE.Mesh(); b.add(new THREE.DirectionalLight('#fff', 4), m); g.add(b, new THREE.PointLight(), new THREE.PerspectiveCamera()); sinLuces(g);
     const queda = []; g.traverse((o) => queda.push(o.type)); expect(queda).toEqual(['Group', 'Group', 'Mesh']);
+  });
+  it('a closed mesh gets its filling when cut, whatever its material says; cloth does not', () => {
+    expect([new THREE.SphereGeometry(1, 24, 16), new THREE.BoxGeometry(), new THREE.PlaneGeometry(2, 2, 8, 8), new THREE.CylinderGeometry(1, 1, 2, 24, 4, true)].map(cerrada)).toEqual([true, true, false, false]);
   });
 });

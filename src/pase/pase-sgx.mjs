@@ -1,6 +1,8 @@
 // EL SGX PASS EN OTRA APP. Una cuenta de Google, un pase y un solo XP para el Summit, spatialgineers.com, La Plaza, el BATEY y Brawlrikua.
 // El libro de XP vive en la base de la app del Summit y sus reglas mandan: aquí no hay llaves ni nada que confiar. No dibuja nada: dice cómo va y tú lo enseñas.
+// `fs` es el módulo de Firestore que ya usa tu app: 'firebase/firestore' o 'firebase/firestore/lite'. Se prueba con los dos en scripts/rules-test/otraApp.mjs (repo summitxr).
 
+/** La base del Summit, en el mismo proyecto de Firebase: getFirestore(app, BASE_SUMMIT). */
 export const BASE_SUMMIT = 'ai-studio-sgxliveengine-630b78e7-0845-4046-9176-53bab53744ac';
 /** 500 XP por nivel, igual en todas las apps. */
 export const nivelDe = (xp) => Math.max(1, Math.floor((+xp || 0) / 500) + 1);
@@ -83,22 +85,24 @@ export function creaPase({ fs, db, app, misiones, alCambiar = () => {}, caja = g
   /** Paga lo que falte, de una en una. Lo que no se pueda pagar ahora no se pierde: se intenta en la próxima visita. */
   async function cobra() {
     if (cobrando || !yo || espera) return;
-    cobrando = true;
+    cobrando = true; const quien = yo;
     try {
       for (let id; yo && (id = g.hechas.find((i) => !g.pagadas.includes(i)));) {
         const u = yo; let r;
         try { r = await paga(conocidas.get(id), u); }
         catch (x) {
           if (!negado(x)) throw x;
+          if (yo !== u) return; // salió a medio cobro: a la que entra no se le deja nada trancado
           await duerme(PAUSA + 300); // puede ser que otra app acabe de pagar: el segundo entre pagos es para todas
-          try { r = await paga(conocidas.get(id), u); } catch (y) { if (!negado(y)) throw y; espera = true; di(); return; }
+          if (yo !== u) return;
+          try { r = await paga(conocidas.get(id), u); } catch (y) { if (!negado(y)) throw y; if (yo !== u) return; espera = true; di(); return; }
         }
         if (yo !== u) return;
         g.pagadas.push(id); guarda();
         const xp = Math.max(e.xp, r.xp), nivel = nivelDe(xp), sube = nivel > e.nivel; e = { ...e, xp, nivel }; di({ pagado: r.pagado, sube });
         if (r.pagado) await duerme(PAUSA);
       }
-    } catch { /* sin conexión: queda guardado */ } finally { cobrando = false; }
+    } catch { /* sin conexión: queda guardado */ } finally { cobrando = false; if (yo && yo !== quien) void cobra(); } // entró otra persona mientras tanto: lo suyo estaba esperando
   }
   globalThis.addEventListener?.('online', () => { void cobra(); });
   return { de, logra, cobra, estado };
